@@ -1,0 +1,165 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "20*"
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  PYTHONIOENCODING: utf-8
+  QT_QPA_PLATFORM: offscreen
+
+jobs:
+  verify:
+    name: Verify release
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --extra dev
+
+      - name: Verify version metadata
+        id: version
+        env:
+          RELEASE_REF: ${{ github.ref_name }}
+          RELEASE_EVENT: ${{ github.event_name }}
+        run: |
+          version=$(uv run python -c '
+          import os
+          import pathlib
+          import tomllib
+
+          version = tomllib.loads(pathlib.Path("pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+          init = pathlib.Path("src/solidsheets/__init__.py").read_text(encoding="utf-8")
+          if f"__version__ = \"{version}\"" not in init:
+              raise SystemExit("src/solidsheets/__init__.py does not match pyproject.toml")
+          ref = os.environ.get("RELEASE_REF", "")
+          if os.environ.get("RELEASE_EVENT") == "push" and ref:
+              expected = ref[1:] if ref.startswith("v") else ref
+              if expected != version:
+                  raise SystemExit(f"tag {ref} does not match project version {version}")
+          print(version)
+          ')
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "Resolved version: ${version}"
+
+      - name: Lint
+        run: uv run ruff check src tests tools
+
+      - name: Test
+        run: uv run pytest
+
+  build-windows:
+    name: Build Windows archive
+    needs: verify
+    runs-on: windows-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --extra dev
+
+      - name: Build PyInstaller bundle
+        run: uv run pyinstaller --noconfirm packaging/solidsheets.spec
+
+      - name: Bundle and checksum
+        shell: pwsh
+        run: |
+          $version = "${{ needs.verify.outputs.version }}"
+          $zip = "dist/SolidSheets-$version-windows-x64.zip"
+          Compress-Archive -Path "dist/SolidSheets/*" -DestinationPath $zip -Force
+          $hash = (Get-FileHash -Path $zip -Algorithm SHA256).Hash.ToLower()
+          "$hash  $([System.IO.Path]::GetFileName($zip))" | Set-Content -Path "dist/SHA256SUMS-windows.txt" -Encoding ascii
+          Get-Content "dist/SHA256SUMS-windows.txt"
+
+      - name: Upload archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: solidsheets-windows-x64
+          path: |
+            dist/SolidSheets-${{ needs.verify.outputs.version }}-windows-x64.zip
+            dist/SHA256SUMS-windows.txt
+
+  build-android:
+    name: Build Android debug APK (optional)
+    needs: verify
+    if: vars.ENABLE_ANDROID_RELEASE == 'true'
+    runs-on: windows-latest
+    steps:
+      - name: Check out SolidSheets
+        uses: actions/checkout@v4
+
+      - name: Check out Android kit
+        uses: actions/checkout@v4
+        with:
+          repository: berkaygediz/PySide6-Android-Native
+          path: _kit/PySide6-Android-Native
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --extra dev
+
+      - name: Build APK
+        shell: pwsh
+        run: |
+          $version = "${{ needs.verify.outputs.version }}"
+          $out = "dist/SolidSheets-$version-android-arm64-v8a-debug.apk"
+          uv run python packaging/android/build_windows_native_apk.py --kit-root "${{ github.workspace }}/_kit/PySide6-Android-Native" --version $version --abi arm64-v8a --out $out
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: solidsheets-android-debug
+          path: dist/SolidSheets-*-android-arm64-v8a-debug.apk
+
+  publish:
+    name: Publish GitHub release
+    needs: [verify, build-windows]
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download Windows archive
+        uses: actions/download-artifact@v4
+        with:
+          name: solidsheets-windows-x64
+          path: dist
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/SolidSheets-*.zip
+            dist/SHA256SUMS-windows.txt
+          generate_release_notes: true
