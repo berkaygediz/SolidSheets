@@ -1,0 +1,18 @@
+SolidSheets
+Copyright 2026 Berkay Gediz and SolidSheets contributors
+
+This product is licensed under the Apache License, Version 2.0. See LICENSE.
+
+Third-party software included in or distributed with SolidSheets is listed in
+THIRD_PARTY_NOTICES.md. Each third-party component remains under its own
+license and copyright; those terms apply to the corresponding component.
+
+SolidSheets desktop builds dynamically link against PySide6-Essentials, Qt 6,
+and Shiboken6, which are available under the GNU Lesser General Public
+License version 3 (LGPL-3.0). The LGPL-3.0 texts are in COPYING and
+COPYING.LESSER. Relinking and source-availability information is in
+QT_LGPL_SOURCE_OFFER.md.
+
+Bundled runtime components include Python (PSF-2.0, see LICENSE.PYTHON),
+OpenSSL (Apache-2.0), SQLite (public domain), and libffi (MIT). Android builds
+also include the Chaquopy Python runtime and PyJNIus (MIT).
