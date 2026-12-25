@@ -307,8 +307,8 @@ def test_pyside6_android_native_repo_modernized() -> None:
     assert "40L" in java
     core = (kit / "common" / "builder_core.py").read_text(encoding="utf-8")
     assert "9.5.3" in core
-    assert "compileSdk = 36" in core
-    assert "targetSdk = 36" in core
+    assert "compileSdk = {app.compile_sdk}" in core
+    assert "targetSdk = {app.target_sdk}" in core
     assert "windowSplashScreenAnimatedIcon" in core
     assert "windowSplashScreenIconBackgroundColor" in core
     assert "android.useAndroidX=false" not in core

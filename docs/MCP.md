@@ -1,6 +1,6 @@
 # SolidSheets MCP Server
 
-SolidSheets ships a zero-dependency Model Context Protocol (MCP) server over newline-delimited JSON-RPC 2.0 stdio (`protocolVersion: "2024-11-05"`).
+SolidSheets includes a zero-dependency Model Context Protocol (MCP) server over newline-delimited JSON-RPC 2.0 stdio (`protocolVersion: "2024-11-05"`).
 
 ## Start the Server
 
@@ -8,7 +8,7 @@ SolidSheets ships a zero-dependency Model Context Protocol (MCP) server over new
 solidsheets mcp
 ```
 
-Or with `uv`:
+With `uv`:
 
 ```bash
 uv run solidsheets mcp
@@ -29,7 +29,7 @@ uv run solidsheets mcp
 
 ## Disk File Tools
 
-These tools operate directly on files on disk.
+These tools work on files on disk.
 
 | Tool | Description |
 | --- | --- |
@@ -43,12 +43,12 @@ These tools operate directly on files on disk.
 
 ## Live Window Tools
 
-Live window control is off by default (`mcp_live_enabled = False`). Turn on **Allow AI assistants to control this window** in **Settings > MCP & CLI** to use these tools against an open desktop window.
+Live window control is off by default (`mcp_live_enabled = False`). To use these tools on an open desktop window, enable **Allow AI assistants to control this window** in **Settings > MCP & CLI**.
 
 | Tool | Description |
 | --- | --- |
 | `live_status` | Read open window path, dirty state, sheets, cursor position, and chart count. |
-| `live_read` | Read evaluated cells from the open window without saving first. |
+| `live_read` | Read evaluated cells from the open window without saving. |
 | `live_write_cells` | Write `{row, col, raw}` or `{a1, raw}` edits into the open sheet as one undo step. |
 | `live_format_cells` | Set bold, italic, underline, alignment, number format, and text/fill colors on a range. |
 | `live_run_chart` | Render a chart card from a cell range in the Charts drawer. |

@@ -12,21 +12,18 @@
 
 ## Issues
 
-Report bugs and request features through GitHub Issues:
+Report bugs and feature requests through GitHub Issues:
 https://github.com/berkaygediz/SolidSheets/issues
 
-Please include:
+Include:
 
 - SolidSheets version (for example `2026.12 (2.0.0)`)
-- Operating system and architecture, desktop or Android, and how you run it
-  (source checkout, packaged desktop bundle, or APK)
+- Operating system and architecture, desktop or Android, and how you run it (source checkout, packaged desktop bundle, or APK)
 - Python and `uv` versions when running from source
 - Input file format (`CSV`, `SSFS`, `SSFS64`, `XLSX`, `XLS`) if relevant
 - Steps to reproduce, expected behavior, and actual behavior
 - Screenshots or a minimal sample file when helpful
 
-Remove personal, confidential, or proprietary data from screenshots and sample
-files before posting.
+Remove personal, confidential, or proprietary data from screenshots and sample files before posting.
 
-Report security vulnerabilities privately as described in
-[SECURITY.md](SECURITY.md), not in a public issue.
+Report security vulnerabilities privately as described in [SECURITY.md](SECURITY.md), not in a public issue.

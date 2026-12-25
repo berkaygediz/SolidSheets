@@ -4,13 +4,33 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
-DEFAULT_VERSION_NAME = "2.0.0"
-DEFAULT_VERSION_CODE = 2_000_000
 DEFAULT_ABI = "arm64-v8a"
+_VERSION_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)(?:\.(\d+))?$")
+
+
+def read_project_version(repo_root: Path) -> str:
+    """Read the SolidSheets version from pyproject.toml."""
+    data = tomllib.loads((repo_root / "pyproject.toml").read_text(encoding="utf-8"))
+    version = str(data.get("project", {}).get("version", "")).strip()
+    if _VERSION_RE.fullmatch(version) is None:
+        raise ValueError(f"Unsupported project version: {version!r}")
+    return version
+
+
+def android_version_code(version: str, build: int = 0) -> int:
+    """Derive the Android version code from a semantic version string."""
+    match = _VERSION_RE.fullmatch(version.strip())
+    if match is None:
+        raise ValueError(f"Unsupported Android version name: {version!r}")
+    major, minor, patch = (int(match.group(index)) for index in (1, 2, 3))
+    build_number = build or int(match.group(4) or 0)
+    return major * 1_000_000 + minor * 10_000 + patch * 100 + build_number
 NUMPY_ANDROID_WHEEL_URL = (
     "https://files.pythonhosted.org/packages/e9/38/"
     "f7abab5f5a48866da203ab54b8426da301446899eb43068c2fb00d7321c6/"
@@ -48,7 +68,13 @@ def resolve_kit_root(explicit: str = "") -> Path:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Build SolidSheets Android APK via PySide6-Android-Native.")
     parser.add_argument("--kit-root", default="", help="Path to PySide6-Android-Native checkout")
-    parser.add_argument("--version", default=DEFAULT_VERSION_NAME, help="App version string")
+    parser.add_argument("--version", default="", help="App version string")
+    parser.add_argument(
+        "--version-code",
+        type=int,
+        default=0,
+        help="Android version code (defaults to derived from version)",
+    )
     parser.add_argument("--abi", default=DEFAULT_ABI, help="Android ABI (default: arm64-v8a)")
     parser.add_argument("--out", default="", help="Output APK path")
     parser.add_argument("--sdk", default="", help="Optional Android SDK root")
@@ -57,12 +83,14 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     repo_root = Path(__file__).resolve().parents[2]
+    version = args.version.strip() or read_project_version(repo_root)
+    version_code = args.version_code or android_version_code(version)
     kit_root = resolve_kit_root(args.kit_root)
     builder = kit_root / ("windows" if sys.platform == "win32" else "linux") / "build_apk.py"
     out_apk = (
         Path(args.out)
         if args.out
-        else repo_root / "dist" / f"SolidSheets-{args.version}-android-{args.abi}-debug.apk"
+        else repo_root / "dist" / f"SolidSheets-{version}-android-{args.abi}-debug.apk"
     )
 
     cmd = [
@@ -85,9 +113,9 @@ def main(argv: list[str] | None = None) -> int:
         "--entry",
         "solidsheets.app:main",
         "--version",
-        args.version,
+        version,
         "--version-code",
-        str(DEFAULT_VERSION_CODE),
+        str(version_code),
         "--abi",
         args.abi,
         "--icon",

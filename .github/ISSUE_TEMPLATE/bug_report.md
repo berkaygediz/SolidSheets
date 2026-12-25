@@ -8,7 +8,7 @@ assignees: ''
 ---
 
 **Describe the bug**
-A clear and concise description of what went wrong.
+What went wrong?
 
 **Steps to reproduce**
 1. Open SolidSheets and load a workbook (or create one with the steps below)
@@ -17,7 +17,7 @@ A clear and concise description of what went wrong.
 4. See the error or unexpected result
 
 **Expected behavior**
-What did you expect to happen instead?
+What did you expect to happen?
 
 **Environment**
 - SolidSheets version (Help > About): [e.g. 2026.12 (2.0.0)]
@@ -27,10 +27,10 @@ What did you expect to happen instead?
 - File format involved (if any): [CSV, SSFS, SSFS64, XLSX, XLS, JSON, PDF]
 
 **Sample file**
-If the issue depends on a workbook, attach a minimal non-confidential file or describe the exact cells, formulas and formatting needed to reproduce it.
+If the issue depends on a workbook, attach a minimal non-confidential file or list the exact cells, formulas, and formatting needed to reproduce it.
 
 **Screenshots or logs**
-If applicable, add screenshots or error output that helps explain the problem.
+Add screenshots or error output that helps explain the problem.
 
 **Additional context**
-Add any other context about the problem here.
+Add any other context about the problem.
