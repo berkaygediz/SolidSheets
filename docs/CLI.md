@@ -1,11 +1,11 @@
 # SolidSheets CLI
 
-Running `solidsheets` or `solidsheets file.xlsx` opens the desktop window. Passing a subcommand runs headless in the terminal (PDF export still initializes Qt's PDF writer).
+Run `solidsheets` or `solidsheets file.xlsx` to open the desktop window. A subcommand runs headless in the terminal; PDF export still initializes Qt's PDF writer.
 
 ## Commands
 
 ### `info`
-Show sheet names, dimensions, populated cell count, and leading column headers:
+Print sheet names, dimensions, populated cell count, and leading column headers:
 
 ```bash
 solidsheets info workbook.xlsx
@@ -39,7 +39,7 @@ solidsheets eval sales.xlsx C12 --sheet Summary
 ```
 
 ### `query`
-Filter and output rows as plain text, JSON, or CSV:
+Filter rows and output plain text, JSON, or CSV:
 
 ```bash
 solidsheets query data.csv --where "North" --limit 25 --format json

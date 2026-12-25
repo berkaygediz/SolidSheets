@@ -30,13 +30,13 @@ APK and re-sign the APK with the Android SDK tools.
 Every distribution of SolidSheets includes, or makes available in its package
 or legal directory:
 
-- `LICENSE` — SolidSheets Apache-2.0 license
-- `NOTICE` — SolidSheets notice
-- `THIRD_PARTY_NOTICES.md` — third-party component notices and license texts
-- `QT_LGPL_SOURCE_OFFER.md` — this notice
-- `COPYING` — GNU GPL version 3
-- `COPYING.LESSER` — GNU LGPL version 3
-- `LICENSE.PYTHON` — Python Software Foundation license
+- `LICENSE`: SolidSheets Apache-2.0 license
+- `NOTICE`: SolidSheets notice
+- `THIRD_PARTY_NOTICES.md`: third-party component notices and license texts
+- `QT_LGPL_SOURCE_OFFER.md`: this notice
+- `COPYING`: GNU GPL version 3
+- `COPYING.LESSER`: GNU LGPL version 3
+- `LICENSE.PYTHON`: Python Software Foundation license
 
 The same material is available from the About dialog's License tab and the
 Start screen's legal notices view where the UI provides them.

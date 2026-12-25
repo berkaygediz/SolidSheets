@@ -1,7 +1,7 @@
 [project]
 name = "solidsheets"
 version = "2.0.0"
-description = "Desktop and mobile spreadsheet editor for CSV, SSFS, SSFS64, XLSX and XLS files with a formula engine, interactive charts, printing and PDF export."
+description = "Desktop and mobile spreadsheet editor."
 readme = "README.md"
 requires-python = ">=3.12"
 license = "Apache-2.0"

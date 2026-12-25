@@ -1,7 +1,7 @@
 param(
     [string]$KitRoot = "",
-    [string]$Version = "2.0.0",
-    [int]$VersionCode = 2000000,
+    [string]$Version = "",
+    [int]$VersionCode = 0,
     [string]$Abi = "arm64-v8a",
     [string]$OutApk = "",
     [switch]$Install,
@@ -10,6 +10,24 @@ param(
 
 $ErrorActionPreference = "Stop"
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
+if (-not $Version) {
+    $PyprojectPath = Join-Path $RepoRoot "pyproject.toml"
+    $VersionMatch = Select-String -Path $PyprojectPath -Pattern '^\s*version\s*=\s*"([^"]+)"' | Select-Object -First 1
+    if (-not $VersionMatch) {
+        throw "Could not read project version from $PyprojectPath."
+    }
+    $Version = $VersionMatch.Matches[0].Groups[1].Value
+}
+if ($VersionCode -le 0) {
+    if ($Version -notmatch '^(\d+)\.(\d+)\.(\d+)(?:\.(\d+))?$') {
+        throw "Unsupported version format: $Version"
+    }
+    $BuildPart = 0
+    if ($Matches.ContainsKey(4)) {
+        $BuildPart = [int]$Matches[4]
+    }
+    $VersionCode = ([int]$Matches[1] * 1000000) + ([int]$Matches[2] * 10000) + ([int]$Matches[3] * 100) + $BuildPart
+}
 $SrcRoot = Join-Path $RepoRoot "src"
 $BuildDir = Join-Path $RepoRoot "build\pyside_android_native"
 
@@ -64,6 +82,11 @@ if ($Install) { $ArgsList += "--install" }
 if ($Launch) { $ArgsList += "--launch" }
 
 $env:PYTHONUNBUFFERED = "1"
-& uv run python @ArgsList
+$VenvPython = Join-Path $RepoRoot ".venv\Scripts\python.exe"
+if (Test-Path $VenvPython) {
+    & $VenvPython @ArgsList
+} else {
+    & uv run python @ArgsList
+}
 $rc = $LASTEXITCODE
 exit $rc

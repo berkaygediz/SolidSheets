@@ -10,7 +10,7 @@
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
         android:supportsRtl="true"
-        android:theme="@style/SolidSheetsLaunchTheme">
+        android:theme="@style/Theme.PySideAndroid.Splash">
 
         <activity
             android:name="io.github.berkaygediz.solidsheets.SolidSheetsActivity"
