@@ -77,6 +77,7 @@ class SolidSheetsMeshraniumBridge(QObject):
     """Background Meshranium named-pipe/socket listener emitting Qt table signals."""
 
     table_received = Signal(dict)
+    embedded_chart_requested = Signal(dict)
 
     def __init__(
         self,
@@ -156,6 +157,7 @@ class SolidSheetsMeshraniumBridge(QObject):
             raw,
             on_table=lambda d: self.table_received.emit(d),
             endpoint=self._endpoint,
+            on_embedded_chart=lambda d: self.embedded_chart_requested.emit(d),
         )
         return encode_frame(resp)
 

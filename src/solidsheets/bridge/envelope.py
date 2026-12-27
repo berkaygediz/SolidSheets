@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import datetime
 import json
 import struct
@@ -49,6 +50,7 @@ CAPABILITIES = (
     "import_table",
     "export_wordlists",
     "import_moderation_log",
+    "edit_embedded_chart",
 )
 
 _PREVIEW_TTL_SECONDS = 300.0
@@ -152,6 +154,7 @@ def dispatch_envelope(
     on_table: Callable[[dict[str, Any]], None] | None = None,
     endpoint: str | None = None,
     on_undo: Callable[[], bool] | None = None,
+    on_embedded_chart: Callable[[dict[str, Any]], None] | None = None,
 ) -> dict[str, Any]:
     """Validate and dispatch one v1/v2 Meshranium request envelope."""
     if not isinstance(raw, dict):
@@ -288,6 +291,58 @@ def dispatch_envelope(
             "status": "error",
             "code": "conflict",
             "message": "No Meshranium operation available to undo.",
+        }
+    if action == "edit_embedded_chart":
+        payload = raw.get("payload") if isinstance(raw.get("payload"), dict) else {}
+        block_id = str(payload.get("block_id") or "").strip()
+        data_b64 = payload.get("xlsx_base64")
+        if not block_id or not isinstance(data_b64, str) or not data_b64.strip():
+            return {
+                "v": rv,
+                "id": req_id,
+                "status": "error",
+                "code": "invalid_message",
+                "message": "edit_embedded_chart requires block_id and xlsx_base64.",
+            }
+        try:
+            xlsx_bytes = base64.b64decode(data_b64, validate=True)
+        except Exception as exc:  # noqa: BLE001
+            return {
+                "v": rv,
+                "id": req_id,
+                "status": "error",
+                "code": "invalid_message",
+                "message": f"Invalid xlsx_base64: {exc}",
+            }
+        if len(xlsx_bytes) > MAX_FRAME_BYTES:
+            return {
+                "v": rv,
+                "id": req_id,
+                "status": "error",
+                "code": "invalid_message",
+                "message": "Embedded chart workbook exceeds size limit.",
+            }
+        chart_req = {
+            "block_id": block_id,
+            "title": str(payload.get("title") or "Chart Data").strip() or "Chart Data",
+            "xlsx_bytes": xlsx_bytes,
+            "callback_app": str(payload.get("callback_app") or "solidwriting").strip(),
+            "callback_action": str(
+                payload.get("callback_action") or "apply_embedded_chart_update"
+            ).strip(),
+        }
+        if callable(on_embedded_chart):
+            on_embedded_chart(chart_req)
+        return {
+            "v": rv,
+            "id": req_id,
+            "status": "ok",
+            "data": {
+                "app": "SolidSheets",
+                "accepted": True,
+                "block_id": block_id,
+                "bytes": len(xlsx_bytes),
+            },
         }
     if action in ("import_table", "export_wordlists", "import_moderation_log"):
         payload = raw.get("payload") if isinstance(raw.get("payload"), dict) else {}
