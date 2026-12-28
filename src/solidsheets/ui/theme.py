@@ -180,6 +180,24 @@ THEMES: dict[str, ThemeTokens] = {
 }
 
 
+def resolve_theme_tokens(name: str) -> ThemeTokens:
+    """Resolve a theme key (including ``'system'`` OS light/dark detection) to ThemeTokens."""
+    key = (name or "light").strip().lower()
+    if key == "system":
+        try:
+            from PySide6.QtCore import Qt
+            from PySide6.QtGui import QGuiApplication
+
+            app = QGuiApplication.instance()
+            if isinstance(app, QGuiApplication):
+                if app.styleHints().colorScheme() == Qt.ColorScheme.Dark:
+                    return DARK
+        except Exception:
+            pass
+        return LIGHT
+    return THEMES.get(key, LIGHT)
+
+
 def palette_for(tokens: ThemeTokens) -> QPalette:
     """Build a QPalette from theme tokens."""
     palette = QPalette()

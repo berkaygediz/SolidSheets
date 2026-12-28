@@ -256,23 +256,23 @@ class SessionController:
 
     def set_zoom_percent(self, percent: int) -> None:
         win = self._win
-        pct = max(50, min(200, int(percent)))
+        pct = max(10, min(400, int(percent)))
         self._zoom_pct = pct
         scale = pct / 100.0
         grid = win.grid
         base_row = win.app_settings.row_height
         base_col = win.app_settings.default_col_width
         base_font = win.app_settings.font_size
-        grid.verticalHeader().setDefaultSectionSize(max(14, round(base_row * scale)))
-        grid.horizontalHeader().setDefaultSectionSize(max(45, round(base_col * scale)))
+        grid.verticalHeader().setDefaultSectionSize(max(12, round(base_row * scale)))
+        grid.horizontalHeader().setDefaultSectionSize(max(24, round(base_col * scale)))
         font = grid.font()
-        font.setPointSizeF(max(6.5, base_font * scale))
+        font.setPointSizeF(max(5.5, base_font * scale))
         grid.setFont(font)
         win.sheet_model.clear_view_cache()
         grid.viewport().update()
 
     def zoom(self, factor: float) -> None:
-        next_pct = max(50, min(200, int(round(self._zoom_pct * factor))))
+        next_pct = max(10, min(400, int(round(self._zoom_pct * factor))))
         start_pct = self._zoom_pct
         self._win.sheet_tabs.set_zoom_value(next_pct)
         if next_pct == start_pct:
@@ -601,6 +601,121 @@ class SessionController:
             value_field=headers[vcol],
             agg=agg,  # type: ignore[arg-type]
         )
+        result = build_pivot_table(src, Rect(0, 0, used_r - 1, used_c - 1), spec)
+        base = "Pivot"
+        name = base
+        idx = 2
+        existing = {s.name for s in win.document.sheets}
+        while name in existing:
+            name = f"{base} {idx}"
+            idx += 1
+        pivot_sheet = pivot_to_sheet(result, name=name)
+        win.document.sheets.append(pivot_sheet)
+        self.select_sheet(len(win.document.sheets) - 1)
+        return pivot_sheet
+
+    def open_conditional_format_dialog(self) -> int:
+        from solidsheets.ui.cond_format_dialog import ConditionalFormatDialog
+
+        win = self._win
+        dlg = ConditionalFormatDialog(win)
+        if dlg.exec() != ConditionalFormatDialog.DialogCode.Accepted:
+            return 0
+        if dlg.clear_requested:
+            win.sheet_model.clear_cell_visuals()
+            return 0
+        return self.apply_conditional_format_to_selection(dlg.selected_kind())
+
+    def open_sparkline_dialog(self) -> bool:
+        from solidsheets.core.selection import parse_a1
+        from solidsheets.ui.cell_visuals import SparklineSpec
+        from solidsheets.ui.cond_format_dialog import SparklineDialog
+
+        win = self._win
+        dlg = SparklineDialog(parent=win)
+        if dlg.exec() != SparklineDialog.DialogCode.Accepted:
+            return False
+        kind, rng_txt, loc_txt = dlg.spec_inputs()
+        loc = parse_a1(loc_txt)
+        if loc is None:
+            return False
+        parts = rng_txt.split(":")
+        start = parse_a1(parts[0])
+        end = parse_a1(parts[1]) if len(parts) == 2 else start
+        if start is None or end is None:
+            return False
+        sh = win.document.active_sheet
+        vals: list[float] = []
+        for r in range(min(start[0], end[0]), max(start[0], end[0]) + 1):
+            for c in range(min(start[1], end[1]), max(start[1], end[1]) + 1):
+                v = sh.value_at(r, c)
+                if isinstance(v, (int, float)) and not isinstance(v, bool):
+                    vals.append(float(v))
+        if not vals:
+            return False
+        win.sheet_model.set_cell_visual(
+            loc[0], loc[1], SparklineSpec(values=tuple(vals), kind=kind)  # type: ignore[arg-type]
+        )
+        return True
+
+    def open_custom_sort_dialog(self) -> int:
+        from solidsheets.ui.sort_dialog import CustomSortDialog, apply_multi_sort
+
+        win = self._win
+        sh = win.document.active_sheet
+        used_r, used_c = sh.used_bounds()
+        if used_r < 2 or used_c < 1:
+            return 0
+        headers = [
+            str(sh.value_at(0, c) if sh.value_at(0, c) is not None else sh.raw_at(0, c) or f"Col {c + 1}")
+            for c in range(used_c)
+        ]
+        dlg = CustomSortDialog(headers, win)
+        if dlg.exec() != CustomSortDialog.DialogCode.Accepted:
+            return 0
+        count = apply_multi_sort(sh, dlg.levels(), has_header=dlg.has_header())
+        if count:
+            win.sheet_model.clear_view_cache()
+            win.grid.viewport().update()
+        return count
+
+    def open_data_validation_dialog(self) -> object | None:
+        from solidsheets.ui.pivot_pane import DataValidationDialog
+
+        win = self._win
+        dlg = DataValidationDialog(win)
+        if dlg.exec() != DataValidationDialog.DialogCode.Accepted:
+            return None
+        rule = dlg.build_rule()
+        rect = win.grid.selected_rect()
+        if rect is not None:
+            norm = rect.normalized()
+            rules = getattr(win.document.active_sheet, "validation_rules", None)
+            if rules is None:
+                rules = {}
+                win.document.active_sheet.validation_rules = rules
+            for r in range(norm.top, norm.bottom + 1):
+                for c in range(norm.left, norm.right + 1):
+                    rules[(r, c)] = rule
+        return rule
+
+    def open_pivot_table_dialog(self) -> object | None:
+        from solidsheets.core.pivot import build_pivot_table, pivot_to_sheet
+        from solidsheets.ui.pivot_pane import PivotTableDialog
+
+        win = self._win
+        src = win.document.active_sheet
+        used_r, used_c = src.used_bounds()
+        if used_r < 2 or used_c < 2:
+            return None
+        headers = [
+            str(src.value_at(0, c) if src.value_at(0, c) is not None else src.raw_at(0, c) or f"Col {c + 1}")
+            for c in range(used_c)
+        ]
+        dlg = PivotTableDialog(headers, win)
+        if dlg.exec() != PivotTableDialog.DialogCode.Accepted:
+            return None
+        spec = dlg.build_spec()
         result = build_pivot_table(src, Rect(0, 0, used_r - 1, used_c - 1), spec)
         base = "Pivot"
         name = base

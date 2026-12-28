@@ -458,5 +458,14 @@
   "settings_chart_line_width_hint": "Stroke thickness for line and regression charts.",
   "settings_chart_points_hint": "Show individual data markers along chart lines.",
   "settings_chart_autorange_hint": "Automatically fit chart axes to plotted data.",
-  "no_results": "Подходящие команды не найдены."
+  "no_results": "Подходящие команды не найдены.",
+  "conditional_formatting": "Conditional Formatting...",
+  "custom_sort": "Custom Sort...",
+  "data_validation": "Data Validation...",
+  "insert_pivot_table": "Insert PivotTable...",
+  "insert_sparkline": "Insert Sparkline...",
+  "chart_area": "Area Chart",
+  "chart_doughnut": "Doughnut Chart",
+  "chart_stacked_bar": "Stacked Bar Chart",
+  "chart_radar": "Radar Chart"
 }

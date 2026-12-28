@@ -318,3 +318,59 @@ def test_session_insert_pivot_table_and_cf_visuals(qapp) -> None:
     finally:
         win.document.dirty = False
         win.close()
+
+
+def test_solidsheets_pro_dialogs_sort_validation_pivot_zoom_and_system_theme(qapp) -> None:
+    from solidsheets.core.validation import ValidationRule, validate_cell_raw
+    from solidsheets.ui.cond_format_dialog import ConditionalFormatDialog, SparklineDialog
+    from solidsheets.ui.main_window import MainWindow
+    from solidsheets.ui.pivot_pane import DataValidationDialog, PivotTableDialog
+    from solidsheets.ui.sort_dialog import CustomSortDialog, SortLevel, apply_multi_sort
+    from solidsheets.ui.theme import DARK, LIGHT, resolve_theme_tokens
+
+    # Multi-level custom sort
+    sh = Sheet("SortMe")
+    sh.load_rows(
+        [
+            ["Dept", "Score"],
+            ["Sales", "10"],
+            ["Eng", "30"],
+            ["Eng", "10"],
+            ["Sales", "25"],
+        ],
+        clear=True,
+    )
+    assert apply_multi_sort(sh, [SortLevel(0, True), SortLevel(1, False)], has_header=True) == 4
+    assert sh.value_at(1, 0) == "Eng" and sh.value_at(1, 1) == 30
+    assert sh.value_at(2, 0) == "Eng" and sh.value_at(2, 1) == 10
+    assert sh.value_at(3, 0) == "Sales" and sh.value_at(3, 1) == 25
+
+    # Data validation evaluator
+    whole_rule = ValidationRule(kind="whole", operator="between", value1="1", value2="100")
+    assert validate_cell_raw(whole_rule, "42")[0] is True
+    assert validate_cell_raw(whole_rule, "42.5")[0] is False
+    assert validate_cell_raw(whole_rule, "150")[0] is False
+    list_rule = ValidationRule(kind="list", list_items=("Low", "Med", "High"))
+    assert validate_cell_raw(list_rule, "Med")[0] is True
+    assert validate_cell_raw(list_rule, "Other")[0] is False
+
+    # Dialog instantiation & outputs
+    assert ConditionalFormatDialog().selected_kind() == "data_bar"
+    assert SparklineDialog().spec_inputs()[0] == "line"
+    assert CustomSortDialog(["Dept", "Score"]).has_header() is True
+    assert DataValidationDialog().build_rule().kind == "any"
+    assert PivotTableDialog(["Dept", "Score"]).build_spec().row_fields == ("Dept",)
+
+    # System theme resolver & 10%..400% zoom range
+    assert resolve_theme_tokens("system") in (LIGHT, DARK)
+    win = MainWindow()
+    try:
+        win.session.set_zoom_percent(25)
+        assert win.session._zoom_pct == 25
+        win.session.set_zoom_percent(350)
+        assert win.session._zoom_pct == 350
+        for aid in ("insert.pivot_table", "insert.sparkline", "fmt.cond_format", "data.custom_sort", "data.validation"):
+            assert win.registry.get(aid) is not None
+    finally:
+        win.document.dirty = False
+        win.close()

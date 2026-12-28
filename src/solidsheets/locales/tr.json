@@ -458,5 +458,14 @@
   "settings_chart_line_width_hint": "Çizgi ve regresyon grafikleri için çizgi kalınlığı.",
   "settings_chart_points_hint": "Grafik çizgilerinde veri noktalarını göster.",
   "settings_chart_autorange_hint": "Grafik eksenlerini verilere otomatik sığdır.",
-  "no_results": "Eşleşen komut yok."
+  "no_results": "Eşleşen komut yok.",
+  "conditional_formatting": "Koşullu Biçimlendirme...",
+  "custom_sort": "Özel Sıralama...",
+  "data_validation": "Veri Doğrulama...",
+  "insert_pivot_table": "PivotTablo Ekle...",
+  "insert_sparkline": "Mini Grafik Ekle...",
+  "chart_area": "Alan Grafiği",
+  "chart_doughnut": "Halka Grafiği",
+  "chart_stacked_bar": "Yığılmış Çubuk Grafiği",
+  "chart_radar": "Radar Grafiği"
 }

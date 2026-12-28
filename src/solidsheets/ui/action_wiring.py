@@ -58,6 +58,11 @@ def register_window_actions(win) -> None:
     r("insert.delete_col", "delete_column", g.delete_current_column, category_key="menu_insert")
     r("insert.sheet_add", "sheet_add", win.session.add_sheet, category_key="menu_insert")
     r("insert.sheet_duplicate", "sheet_duplicate", lambda: win.session.duplicate_sheet(win.document.active_index), category_key="menu_insert")
+    r("insert.pivot_table", "insert_pivot_table", win.session.open_pivot_table_dialog, category_key="menu_insert")
+    r("insert.sparkline", "insert_sparkline", win.session.open_sparkline_dialog, category_key="menu_insert")
+    r("fmt.cond_format", "conditional_formatting", win.session.open_conditional_format_dialog, category_key="menu_format")
+    r("data.custom_sort", "custom_sort", win.session.open_custom_sort_dialog, category_key="menu_tools")
+    r("data.validation", "data_validation", win.session.open_data_validation_dialog, category_key="menu_tools")
 
     r("fmt.bold", "fmt_bold", lambda: win.toggle_format_flag("bold"), category_key="menu_format", shortcut=QKeySequence.StandardKey.Bold, checkable=True)
     r("fmt.italic", "fmt_italic", lambda: win.toggle_format_flag("italic"), category_key="menu_format", shortcut=QKeySequence.StandardKey.Italic, checkable=True)
@@ -96,6 +101,10 @@ def register_window_actions(win) -> None:
         ("regression", "chart.regression"),
     ):
         r(aid, f"chart_{kind}", lambda k=kind: win.run_chart(k), category_key="charts_menu")
+    r("chart.area", "chart_area", lambda: win.run_chart("area"), category_key="charts_menu")
+    r("chart.doughnut", "chart_doughnut", lambda: win.run_chart("doughnut"), category_key="charts_menu")
+    r("chart.stacked_bar", "chart_stacked_bar", lambda: win.run_chart("stacked_bar"), category_key="charts_menu")
+    r("chart.radar", "chart_radar", lambda: win.run_chart("radar"), category_key="charts_menu")
     r("chart.clear", "clear_charts", win.graph_dock.clear_charts, category_key="charts_menu")
 
     r("help.shortcuts", "shortcut_reference", lambda: ShortcutsDialog(win.t, win).exec(), category_key="menu_help", shortcut="F1")

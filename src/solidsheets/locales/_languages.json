@@ -13,5 +13,14 @@
   "ru": "Русский",
   "rw": "Kinyarwanda",
   "tr": "Türkçe",
-  "zh_CN": "中文"
+  "zh_CN": "中文",
+  "conditional_formatting": "Conditional Formatting...",
+  "custom_sort": "Custom Sort...",
+  "data_validation": "Data Validation...",
+  "insert_pivot_table": "Insert PivotTable...",
+  "insert_sparkline": "Insert Sparkline...",
+  "chart_area": "Area Chart",
+  "chart_doughnut": "Doughnut Chart",
+  "chart_stacked_bar": "Stacked Bar Chart",
+  "chart_radar": "Radar Chart"
 }
