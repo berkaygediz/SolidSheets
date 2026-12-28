@@ -20,7 +20,7 @@ def test_app_settings_clamps_bounds() -> None:
         "max_chart_history": 200,
     }
     cfg = AppSettings.from_dict(raw)
-    assert cfg.theme == "light"
+    assert cfg.theme == "system"
     assert cfg.density == "compact"
     assert cfg.font_size == 18
     assert cfg.row_height == 22
@@ -76,13 +76,13 @@ def test_settings_dialog_apply_and_restore_defaults(qtbot) -> None:
     assert dlg.dec_combo.currentData() == "comma"
 
     dlg._restore_defaults()
-    assert dlg.theme_combo.currentData() == "light"
+    assert dlg.theme_combo.currentData() == "system"
     assert dlg.density_combo.currentData() == "compact"
     assert dlg.dec_combo.currentData() == "auto"
 
     dlg._emit_apply()
     assert len(applied) == 1
-    assert applied[0].theme == "light"
+    assert applied[0].theme == "system"
 
     # Simulate narrow (mobile) top category strip vs wider (desktop) left vertical sidebar rail
     dlg.show()

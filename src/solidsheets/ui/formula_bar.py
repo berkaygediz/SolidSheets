@@ -11,7 +11,7 @@ from PySide6.QtWidgets import QHBoxLayout, QLineEdit, QPlainTextEdit, QPushButto
 
 from solidsheets.core.selection import cell_to_a1, parse_a1
 from solidsheets.ui.fx_popup import FxPopup
-from solidsheets.ui.icons import chevron_icon
+from solidsheets.ui.icons import chevron_icon, line_icon
 from solidsheets.ui.theme import LIGHT
 
 _REF_TOKEN_RE = re.compile(r"(\$?)([A-Za-z]{1,3})(\$?)([1-9][0-9]*)")
@@ -75,34 +75,39 @@ class FormulaBar(QWidget):
     """Top formula bar using an overlay editor expansion so MainWindow never reflows mid-animation."""
 
     formulaCommitted = Signal(str)
+    formulaTextChanged = Signal(str)
     jumpRequested = Signal(int, int)
     fxClicked = Signal()
     allFormulasRequested = Signal()
 
     def __init__(self, translator: Callable[[str], str], parent=None) -> None:
         super().__init__(parent)
+        self.setObjectName("FormulaBarHost")
         self._t = translator
         self._expanded = False
         self._animations_enabled = True
         self._syncing_overlay = False
+        self._last_point_span: tuple[int, int] | None = None
         self._context_provider: Callable[[], tuple] | None = None
 
         layout = QHBoxLayout(self)
         layout.setContentsMargins(8, 3, 8, 3)
-        layout.setSpacing(6)
+        layout.setSpacing(4)
 
         self.name_box = QLineEdit("A1", self)
         self.name_box.setFixedWidth(84)
+        self.name_box.setFixedHeight(26)
         self.name_box.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.name_box.returnPressed.connect(self._on_name_return)
 
         self.fx_btn = QPushButton("fx", self)
-        self.fx_btn.setFixedWidth(40)
+        self.fx_btn.setObjectName("FormulaIconBtn")
+        self.fx_btn.setFixedSize(28, 26)
         self.fx_btn.clicked.connect(self._on_fx)
 
         self.editor = _FormulaEditor(self)
         self.editor.setTabChangesFocus(True)
-        self.editor.setFixedHeight(28)
+        self.editor.setFixedHeight(26)
         self.editor.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
         self.editor.commitRequested.connect(self._commit_from_active)
         self.editor.textChanged.connect(self._sync_to_overlay)
@@ -115,15 +120,32 @@ class FormulaBar(QWidget):
         self._overlay_anim.finished.connect(self._on_overlay_anim_done)
 
         self.expand_btn = QPushButton(self)
+        self.expand_btn.setObjectName("FormulaIconBtn")
         self._icon_color = LIGHT.text
         self.expand_btn.setIcon(chevron_icon(self._icon_color, up=False))
-        self.expand_btn.setFixedWidth(28)
+        self.expand_btn.setFixedSize(26, 26)
         self.expand_btn.setCheckable(True)
         self.expand_btn.toggled.connect(self._set_expanded)
+
+        self.cancel_btn = QPushButton("", self)
+        self.cancel_btn.setObjectName("FormulaIconBtn")
+        self.cancel_btn.setIcon(line_icon("close_x", self._icon_color, 13))
+        self.cancel_btn.setFixedSize(24, 26)
+        self.cancel_btn.setToolTip("Cancel edit (Esc)")
+        self.cancel_btn.clicked.connect(lambda: self.editor.escapeRequested.emit())
+
+        self.commit_btn = QPushButton("", self)
+        self.commit_btn.setObjectName("FormulaIconBtn")
+        self.commit_btn.setIcon(line_icon("check_ok", self._icon_color, 13))
+        self.commit_btn.setFixedSize(24, 26)
+        self.commit_btn.setToolTip("Commit edit (Enter)")
+        self.commit_btn.clicked.connect(self._commit_from_active)
 
         self._fx_popup: FxPopup | None = None
 
         layout.addWidget(self.name_box)
+        layout.addWidget(self.cancel_btn)
+        layout.addWidget(self.commit_btn)
         layout.addWidget(self.fx_btn)
         layout.addWidget(self.editor, 1)
         layout.addWidget(self.expand_btn)
@@ -182,7 +204,53 @@ class FormulaBar(QWidget):
             self._overlay_editor = ov
         return self._overlay_editor
 
+    def _active_editor(self) -> _FormulaEditor:
+        if self._overlay_editor is not None and self._overlay_editor.isVisible():
+            return self._overlay_editor
+        return self.editor
+
+    def is_point_mode_active(self) -> bool:
+        """True when the user is typing a formula and clicking a grid cell should insert a reference."""
+        ed = self._active_editor()
+        if not ed.hasFocus():
+            return False
+        text = ed.toPlainText()
+        if not text.startswith("="):
+            return False
+        pos = ed.textCursor().position()
+        prefix = text[:pos].rstrip()
+        return bool(prefix) and prefix[-1] in "=+-*/^&(,;:<>"
+
+    def insert_point_reference(self, ref_text: str, replace_last: bool = False) -> bool:
+        """Insert or update an A1/A1:B2 range reference at the FormulaBar cursor."""
+        ed = self._active_editor()
+        text = ed.toPlainText()
+        if not text.startswith("="):
+            return False
+        cursor = ed.textCursor()
+        if replace_last and self._last_point_span is not None:
+            start, end = self._last_point_span
+            if 0 <= start <= end <= len(text):
+                new_text = text[:start] + ref_text + text[end:]
+                ed.setPlainText(new_text)
+                new_end = start + len(ref_text)
+                self._last_point_span = (start, new_end)
+                cursor.setPosition(new_end)
+                ed.setTextCursor(cursor)
+                ed.setFocus()
+                return True
+        pos = cursor.position()
+        new_text = text[:pos] + ref_text + text[pos:]
+        ed.setPlainText(new_text)
+        new_end = pos + len(ref_text)
+        self._last_point_span = (pos, new_end)
+        cursor.setPosition(new_end)
+        ed.setTextCursor(cursor)
+        ed.setFocus()
+        return True
+
     def _sync_to_overlay(self) -> None:
+        self.formulaTextChanged.emit(self.editor.toPlainText())
         if not self._syncing_overlay and self._overlay_editor is not None and self._overlay_editor.isVisible():
             self._syncing_overlay = True
             self._overlay_editor.setPlainText(self.editor.toPlainText())
@@ -190,6 +258,7 @@ class FormulaBar(QWidget):
 
     def _sync_from_overlay(self) -> None:
         if not self._syncing_overlay and self._overlay_editor is not None:
+            self.formulaTextChanged.emit(self._overlay_editor.toPlainText())
             self._syncing_overlay = True
             self.editor.setPlainText(self._overlay_editor.toPlainText())
             self._syncing_overlay = False
@@ -206,6 +275,8 @@ class FormulaBar(QWidget):
     def set_icon_color(self, color_hex: str) -> None:
         self._icon_color = color_hex
         self.expand_btn.setIcon(chevron_icon(color_hex, up=self._expanded))
+        self.cancel_btn.setIcon(line_icon("close_x", color_hex, 13))
+        self.commit_btn.setIcon(line_icon("check_ok", color_hex, 13))
 
     def _set_expanded(self, expanded: bool) -> None:
         self._expanded = expanded

@@ -415,6 +415,7 @@ class SettingsView(QWidget):
         self._add_row(c_app, "language_label", self.lang_combo, hint_key="settings_language_hint")
 
         self.theme_combo = self._style_combo(QComboBox(self))
+        self.theme_combo.addItem(t("theme_system"), "system")
         for name in THEMES:
             self.theme_combo.addItem(t(f"theme_{name}"), name)
         self.theme_combo.currentIndexChanged.connect(lambda _i: self._emit_if_live())
@@ -846,7 +847,10 @@ class SettingsView(QWidget):
             if row.title_key:
                 hint = translator(row.hint_key) if row.hint_key else None
                 row.set_text(translator(row.title_key), hint)
-        self._repopulate_combo(self.theme_combo, tuple((f"theme_{n}", n) for n in THEMES))
+        self._repopulate_combo(
+            self.theme_combo,
+            (("theme_system", "system"), *((f"theme_{n}", n) for n in THEMES)),
+        )
         self._repopulate_combo(
             self.density_combo,
             (("density_compact", "compact"), ("density_comfortable", "comfortable"), ("density_spacious", "spacious")),

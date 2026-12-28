@@ -8,6 +8,8 @@ from typing import Literal
 
 NumberFormat = Literal["general", "integer", "decimal2", "percent", "currency", "date"]
 TextAlign = Literal["auto", "left", "center", "right"]
+VerticalAlign = Literal["top", "center", "bottom"]
+BorderStyle = Literal["thin", "medium", "thick", "dashed", "dotted", "double"]
 
 VALID_NUMBER_FORMATS: tuple[NumberFormat, ...] = (
     "general",
@@ -32,10 +34,26 @@ class CellFormat:
     underline: bool = False
     fg_color: str | None = None
     bg_color: str | None = None
+    font_family: str | None = None
+    font_size: float | None = None
+    strikethrough: bool = False
+    v_align: VerticalAlign = "center"
+    wrap_text: bool = False
+    border_top: str | None = None
+    border_right: str | None = None
+    border_bottom: str | None = None
+    border_left: str | None = None
+    custom_num_fmt: str | None = None
 
     def is_default(self) -> bool:
         """Return True when every attribute matches the default style."""
         return self == DEFAULT_FORMAT
+
+    def has_borders(self) -> bool:
+        """Return True when any cell edge carries an explicit border style."""
+        return bool(
+            self.border_top or self.border_right or self.border_bottom or self.border_left
+        )
 
     def merged(self, **changes: object) -> CellFormat:
         """Return a new CellFormat with the given field overrides applied."""
@@ -101,7 +119,10 @@ def format_value(value: object, fmt: CellFormat = DEFAULT_FORMAT) -> str:
     return str(value)
 
 
-def resolve_alignment(value: object, fmt: CellFormat = DEFAULT_FORMAT) -> Literal["left", "center", "right"]:
+def resolve_alignment(
+    value: object,
+    fmt: CellFormat = DEFAULT_FORMAT,
+) -> Literal["left", "center", "right"]:
     """Resolve effective horizontal alignment for a cell value and format."""
     if fmt.align != "auto":
         return fmt.align

@@ -467,5 +467,17 @@
   "chart_area": "Area Chart",
   "chart_doughnut": "Doughnut Chart",
   "chart_stacked_bar": "Stacked Bar Chart",
-  "chart_radar": "Radar Chart"
+  "chart_radar": "Radar Chart",
+  "theme_system": "النظام (تلقائي)",
+  "ribbon_tab_draw": "رسم",
+  "ribbon_tab_page_layout": "تخطيط الصفحة",
+  "ribbon_tab_review": "مراجعة",
+  "ribbon_tab_automate": "أتمتة",
+  "ribbon_share": "مشاركة",
+  "view_mode_normal": "عرض عادي",
+  "view_mode_page_layout": "تخطيط الصفحة",
+  "view_mode_page_break": "معاينة فواصل الصفحات",
+  "sheet_prev": "الورقة السابقة",
+  "sheet_next": "الورقة التالية",
+  "sheet_list": "كل الأوراق"
 }

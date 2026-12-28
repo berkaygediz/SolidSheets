@@ -22,5 +22,6 @@
   "chart_area": "Area Chart",
   "chart_doughnut": "Doughnut Chart",
   "chart_stacked_bar": "Stacked Bar Chart",
-  "chart_radar": "Radar Chart"
+  "chart_radar": "Radar Chart",
+  "theme_system": "System (Auto)"
 }

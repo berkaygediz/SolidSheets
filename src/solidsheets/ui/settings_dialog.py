@@ -11,7 +11,7 @@ from solidsheets.core.settings import AppSettings
 from solidsheets.mcp.live_ipc import LIVE_MCP_ENDPOINT
 from solidsheets.ui.settings_view import SettingsView
 from solidsheets.ui.shortcuts import strip_mnemonic
-from solidsheets.ui.theme import THEMES, ThemeTokens
+from solidsheets.ui.theme import ThemeTokens, resolve_theme_tokens
 from solidsheets.ui.window_utils import position_dialog_in_parent
 
 _COMPACT_BREAKPOINT = 640
@@ -34,7 +34,7 @@ class SettingsDialog(QDialog):
     ) -> None:
         super().__init__(parent)
         self._t = translator
-        self._tokens: ThemeTokens = THEMES.get(current.normalized().theme, THEMES["light"])
+        self._tokens: ThemeTokens = resolve_theme_tokens(current.normalized().theme)
         self.setWindowTitle(strip_mnemonic(translator("settings_title")).rstrip("."))
         self.setMinimumSize(360, 440)
         self.resize(840, 580)

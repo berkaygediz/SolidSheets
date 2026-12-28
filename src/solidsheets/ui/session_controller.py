@@ -28,7 +28,14 @@ from solidsheets.ui.find_replace import FindReplaceDialog
 from solidsheets.ui.settings_dialog import SettingsDialog
 from solidsheets.ui.settings_store import load_app_settings, save_app_settings
 from solidsheets.ui.stats_dialog import StatsDialog
-from solidsheets.ui.theme import LIGHT, THEMES, chrome_stylesheet, palette_for, table_stylesheet
+from solidsheets.ui.theme import (
+    LIGHT,
+    THEMES,
+    chrome_stylesheet,
+    palette_for,
+    resolve_theme_tokens,
+    table_stylesheet,
+)
 
 
 class SessionController:
@@ -65,9 +72,9 @@ class SessionController:
             self.apply_layout_direction()
             win.retranslate()
 
-        if s.theme != win.theme_name and s.theme in THEMES:
+        if s.theme != win.theme_name and (s.theme == "system" or s.theme in THEMES):
             win.theme_name = s.theme
-            win._tokens = THEMES[s.theme]
+            win._tokens = resolve_theme_tokens(s.theme)
 
         self.apply_theme()
 
@@ -81,6 +88,7 @@ class SessionController:
         win.grid.setShowGrid(s.show_gridlines)
         win.grid.setAlternatingRowColors(s.alternating_rows)
         win.grid.set_behavior_options(s.smooth_scroll, s.enter_move_direction)
+        win.grid.set_animations_enabled(s.ui_animations)
         win.formula_bar.set_animations_enabled(s.ui_animations)
         win.graph_dock.set_animations_enabled(s.ui_animations)
         if hasattr(win, "ribbon"):
@@ -192,12 +200,13 @@ class SessionController:
             app.setPalette(palette_for(win._tokens))
         grid_tokens = win._tokens if win.app_settings.apply_theme_to_grid else LIGHT
         win.grid.setPalette(palette_for(grid_tokens))
-        win.grid.setStyleSheet(table_stylesheet(grid_tokens))
+        win.grid.setStyleSheet(table_stylesheet(grid_tokens, chrome_tokens=win._tokens))
         win.setStyleSheet(chrome_stylesheet(win._tokens, compact=compact))
-        win.grid.set_tokens(grid_tokens)
+        win.grid.set_tokens(grid_tokens, chrome_tokens=win._tokens)
         win.fmt_toolbar.set_tokens(win._tokens)
         win.main_toolbar.set_tokens(win._tokens)
         win.formula_bar.set_icon_color(win._tokens.text)
+        win.sheet_tabs.set_tokens(win._tokens)
         if hasattr(win, "ribbon"):
             win.ribbon.set_tokens(win._tokens)
         if hasattr(win, "start_screen"):
@@ -205,10 +214,10 @@ class SessionController:
 
     def set_theme(self, name: str) -> None:
         win = self._win
-        if name not in THEMES:
+        if name != "system" and name not in THEMES:
             return
         win.theme_name = name
-        win._tokens = THEMES[name]
+        win._tokens = resolve_theme_tokens(name)
         win.app_settings.theme = name
         win.settings.setValue("appTheme", name)
         self.apply_theme()
@@ -217,7 +226,8 @@ class SessionController:
 
     def cycle_theme(self) -> None:
         keys = list(THEMES)
-        self.set_theme(keys[(keys.index(self._win.theme_name) + 1) % len(keys)])
+        cur = self._win.theme_name if self._win.theme_name in keys else "light"
+        self.set_theme(keys[(keys.index(cur) + 1) % len(keys)])
 
     def apply_layout_direction(self) -> None:
         win = self._win
@@ -260,11 +270,8 @@ class SessionController:
         self._zoom_pct = pct
         scale = pct / 100.0
         grid = win.grid
-        base_row = win.app_settings.row_height
-        base_col = win.app_settings.default_col_width
         base_font = win.app_settings.font_size
-        grid.verticalHeader().setDefaultSectionSize(max(12, round(base_row * scale)))
-        grid.horizontalHeader().setDefaultSectionSize(max(24, round(base_col * scale)))
+        grid.set_zoom_scale(scale)
         font = grid.font()
         font.setPointSizeF(max(5.5, base_font * scale))
         grid.setFont(font)

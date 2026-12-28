@@ -1312,6 +1312,7 @@ class StartScreenView(QWidget):
         self._brand_icon.setFixedSize(22, 22)
         self._brand_row.addWidget(self._brand_icon)
         self._brand_title = QLabel("SolidSheets", self._brand_host)
+        self._brand_title.setObjectName("RailBrandTitle")
         bf = QFont(self.font())
         bf.setPixelSize(14)
         bf.setWeight(QFont.Weight.DemiBold)
@@ -1322,7 +1323,7 @@ class StartScreenView(QWidget):
         # Full-width Back button (ALWAYS visible AND enabled like desktop layout: returns to Home if no workbook)
         self._back_btn = QPushButton("", self._rail)
         self._back_btn.setObjectName("StartBackBtn")
-        self._back_btn.setIcon(line_icon("back_undo", self._tokens.text, 16))
+        self._back_btn.setIcon(line_icon("back_undo", self._tokens.rail_text, 16))
         self._back_btn.setMinimumHeight(34)
         self._back_btn.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self._back_btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -1346,6 +1347,20 @@ class StartScreenView(QWidget):
         self._nav_layout.setSpacing(6)
 
         self._nav_btns: dict[str, QPushButton] = {}
+        self._nav_icon_names: dict[str, str] = {
+            "home": "home",
+            "new": "new",
+            "open": "open",
+            "info": "info",
+            "recover": "recalc",
+            "save": "save",
+            "save_as": "save_as",
+            "print": "print",
+            "export": "share",
+            "close": "clear_fmt",
+            "settings": "settings",
+            "about": "info",
+        }
         primary_entries = (
             ("home", "start_home", lambda: self.select_page("home")),
             ("new", "start_new", lambda: self.select_page("new")),
@@ -1361,7 +1376,7 @@ class StartScreenView(QWidget):
         for page_id, key, handler in primary_entries:
             btn = QPushButton(self._t(key).replace("&", "").rstrip("."), nav_host)
             btn.setObjectName("StartNavBtn")
-            btn.setMinimumHeight(36)
+            btn.setMinimumHeight(34)
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
             btn.clicked.connect(handler)
             self._nav_layout.addWidget(btn)
@@ -1378,6 +1393,7 @@ class StartScreenView(QWidget):
         self.rail_autosave_sw = MaterialSwitch(self._tokens, self._autosave_row, compact=True)
         self.rail_autosave_sw.setAccessibleName(self._t("start_autosave"))
         self.rail_autosave_lbl = QLabel(self._t("start_autosave"), self._autosave_row)
+        self.rail_autosave_lbl.setObjectName("RailAutosaveLabel")
         asr.addWidget(self.rail_autosave_sw)
         asr.addWidget(self.rail_autosave_lbl)
         self._nav_layout.addWidget(self._autosave_row)
@@ -1472,9 +1488,9 @@ class StartScreenView(QWidget):
         tpl_scroll = QScrollArea(inner)
         tpl_scroll.setFrameShape(QFrame.Shape.NoFrame)
         tpl_scroll.setWidgetResizable(True)
-        tpl_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        tpl_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         tpl_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        tpl_scroll.setFixedHeight(216)
+        tpl_scroll.setFixedHeight(192)
         install_touch_scroll(tpl_scroll, horizontal=True, vertical=False)
         tpl_host = QWidget(tpl_scroll)
         tpl_row = QHBoxLayout(tpl_host)
@@ -1483,16 +1499,16 @@ class StartScreenView(QWidget):
         self._home_cards: list[_TemplateCard] = []
         for tpl in WORKBOOK_TEMPLATES[:10]:
             card = _TemplateCard(tpl, self._t, self._tokens, tpl_host)
-            card.setFixedSize(164, 204)
+            card.setFixedSize(164, 168)
             card.clicked.connect(lambda _c=False, tid=tpl.id: self.templateSelected.emit(tid))
             tpl_row.addWidget(card)
             self._home_cards.append(card)
             self._template_cards.append(card)
-        # Subtle grey dashed "All" CTA card matching desktop layout
+        # Subtle grey dashed "All" CTA card matching SolidWriting Start Screen
         self._more_tpl_card = QPushButton(self._tr("start_all_templates", "All"), tpl_host)
         self._more_tpl_card.setObjectName("StartMoreTemplatesCard")
         self._more_tpl_card.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._more_tpl_card.setFixedSize(118, 204)
+        self._more_tpl_card.setFixedSize(118, 168)
         self._more_tpl_card.clicked.connect(lambda: self.select_page("new"))
         tpl_row.addWidget(self._more_tpl_card)
         tpl_row.addStretch(1)
@@ -1622,29 +1638,19 @@ class StartScreenView(QWidget):
         bi_hdr.addStretch(1)
         lay.addLayout(bi_hdr)
 
-        self._new_builtin_scroll = QScrollArea(inner)
-        self._new_builtin_scroll.setFrameShape(QFrame.Shape.NoFrame)
-        self._new_builtin_scroll.setWidgetResizable(True)
-        self._new_builtin_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self._new_builtin_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self._new_builtin_scroll.setFixedHeight(216)
-        install_touch_scroll(self._new_builtin_scroll, horizontal=True, vertical=False)
-
-        self._new_grid_host = QWidget(self._new_builtin_scroll)
-        self._new_grid = QHBoxLayout(self._new_grid_host)
+        self._new_grid_host = QWidget(inner)
+        self._new_grid = QGridLayout(self._new_grid_host)
         self._new_grid.setContentsMargins(0, 2, 0, 2)
-        self._new_grid.setSpacing(10)
+        self._new_grid.setHorizontalSpacing(10)
+        self._new_grid.setVerticalSpacing(10)
         self._new_cards: list[_TemplateCard] = []
         for tpl in WORKBOOK_TEMPLATES:
             card = _TemplateCard(tpl, self._t, self._tokens, self._new_grid_host)
-            card.setFixedSize(176, 204)
+            card.setFixedSize(164, 168)
             card.clicked.connect(lambda _c=False, tid=tpl.id: self.templateSelected.emit(tid))
-            self._new_grid.addWidget(card)
             self._new_cards.append(card)
             self._template_cards.append(card)
-        self._new_grid.addStretch(1)
-        self._new_builtin_scroll.setWidget(self._new_grid_host)
-        lay.addWidget(self._new_builtin_scroll)
+        lay.addWidget(self._new_grid_host)
 
         # Section 2: My templates + counter + horizontal scroll strip (desktop layout parity!)
         my_hdr = QHBoxLayout()
@@ -1667,7 +1673,7 @@ class StartScreenView(QWidget):
         self._new_personal_scroll = QScrollArea(inner)
         self._new_personal_scroll.setFrameShape(QFrame.Shape.NoFrame)
         self._new_personal_scroll.setWidgetResizable(True)
-        self._new_personal_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self._new_personal_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self._new_personal_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self._new_personal_scroll.setFixedHeight(110)
         install_touch_scroll(self._new_personal_scroll, horizontal=True, vertical=False)
@@ -2356,9 +2362,12 @@ class StartScreenView(QWidget):
 
     def _reflow_new_grid(self) -> None:
         query = self._new_filter.text().strip().casefold()
+        while self._new_grid.count():
+            self._new_grid.takeAt(0)
         shown = 0
-        card_w = 156 if self._compact else 176
-        card_h = 196 if self._compact else 204
+        cols = 2 if self._compact else 5
+        card_w = 152 if self._compact else 164
+        card_h = 164 if self._compact else 168
         for card in self._new_cards:
             match = (
                 not query
@@ -2368,6 +2377,7 @@ class StartScreenView(QWidget):
             card.setFixedSize(card_w, card_h)
             card.setVisible(match)
             if match:
+                self._new_grid.addWidget(card, shown // cols, shown % cols)
                 shown += 1
         self._new_builtin_count.setText(self._t("new_template_count").format(count=shown))
         self._refresh_personal_templates()
@@ -2521,9 +2531,9 @@ class StartScreenView(QWidget):
 
     def set_tokens(self, tokens: ThemeTokens) -> None:
         self._tokens = tokens
-        self._back_btn.setIcon(line_icon("back_undo", tokens.text, 16))
+        self._back_btn.setIcon(line_icon("back_undo", tokens.rail_text, 16))
         self._home_open_btn.setIcon(line_icon("open", tokens.text, 15))
-        self._open_browse_btn.setIcon(line_icon("open", tokens.text, 15))
+        self._open_browse_btn.setIcon(line_icon("open", tokens.rail_active_text, 15))
         self._about_gh_btn.setIcon(line_icon("github", tokens.accent, 14))
         self._about_issues_btn.setIcon(line_icon("bug", tokens.accent, 14))
         self.rail_autosave_sw.set_tokens(tokens)

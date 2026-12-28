@@ -139,6 +139,19 @@ def build_cell_context_menu(view, t: Callable[[str], str]) -> QMenu:
     menu.addAction(paste_val)
 
     menu.addSeparator()
+    menu.addAction("Merge / Unmerge Cells", view.toggle_merge_selection)
+    border_menu = menu.addMenu("Borders")
+    for blabel, bpreset in (
+        ("All Borders", "all"),
+        ("Outside Borders", "outer"),
+        ("Thick Outside Border", "thick_outer"),
+        ("Bottom Border", "bottom"),
+        ("Top Border", "top"),
+        ("No Border", "none"),
+    ):
+        border_menu.addAction(blabel, lambda _c=False, p=bpreset: view.apply_borders_preset(p))
+
+    menu.addSeparator()
     clear = QAction(t("clear_contents"), menu)
     clear.setShortcut(QKeySequence.StandardKey.Delete)
     clear.triggered.connect(lambda: view.clear_selection(True, False))

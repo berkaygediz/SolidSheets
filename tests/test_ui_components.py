@@ -128,7 +128,7 @@ def test_cell_context_menu_submenus_populated(qt_app) -> None:
     view = SheetView(translator=_t)
     menu = build_cell_context_menu(view, _t)
     submenus = [act.menu() for act in menu.actions() if act.menu() is not None]
-    assert len(submenus) == 3  # Charts, Rows, Columns
+    assert len(submenus) == 4  # Borders, Charts, Rows, Columns
     for sub in submenus:
         assert len(sub.actions()) >= 3
     view.deleteLater()

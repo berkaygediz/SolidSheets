@@ -467,5 +467,17 @@
   "chart_area": "Area Chart",
   "chart_doughnut": "Doughnut Chart",
   "chart_stacked_bar": "Stacked Bar Chart",
-  "chart_radar": "Radar Chart"
+  "chart_radar": "Radar Chart",
+  "theme_system": "Σύστημα (Αυτόματο)",
+  "ribbon_tab_draw": "Σχεδίαση",
+  "ribbon_tab_page_layout": "Διάταξη σελίδας",
+  "ribbon_tab_review": "Αναθεώρηση",
+  "ribbon_tab_automate": "Αυτοματοποίηση",
+  "ribbon_share": "Κοινή χρήση",
+  "view_mode_normal": "Κανονική προβολή",
+  "view_mode_page_layout": "Διάταξη σελίδας",
+  "view_mode_page_break": "Προεπισκόπηση αλλαγών σελίδας",
+  "sheet_prev": "Προηγούμενο φύλλο",
+  "sheet_next": "Επόμενο φύλλο",
+  "sheet_list": "Όλα τα φύλλα"
 }

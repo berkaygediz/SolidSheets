@@ -467,5 +467,17 @@
   "chart_area": "Area Chart",
   "chart_doughnut": "Doughnut Chart",
   "chart_stacked_bar": "Stacked Bar Chart",
-  "chart_radar": "Radar Chart"
+  "chart_radar": "Radar Chart",
+  "theme_system": "System (Automatisch)",
+  "ribbon_tab_draw": "Zeichnen",
+  "ribbon_tab_page_layout": "Seitenlayout",
+  "ribbon_tab_review": "Überprüfen",
+  "ribbon_tab_automate": "Automatisieren",
+  "ribbon_share": "Teilen",
+  "view_mode_normal": "Normalansicht",
+  "view_mode_page_layout": "Seitenlayoutansicht",
+  "view_mode_page_break": "Umbruchvorschau",
+  "sheet_prev": "Vorheriges Blatt",
+  "sheet_next": "Nächstes Blatt",
+  "sheet_list": "Alle Blätter"
 }

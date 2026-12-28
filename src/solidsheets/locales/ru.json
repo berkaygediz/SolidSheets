@@ -467,5 +467,17 @@
   "chart_area": "Area Chart",
   "chart_doughnut": "Doughnut Chart",
   "chart_stacked_bar": "Stacked Bar Chart",
-  "chart_radar": "Radar Chart"
+  "chart_radar": "Radar Chart",
+  "theme_system": "Системная (Авто)",
+  "ribbon_tab_draw": "Рисование",
+  "ribbon_tab_page_layout": "Разметка страницы",
+  "ribbon_tab_review": "Рецензирование",
+  "ribbon_tab_automate": "Автоматизация",
+  "ribbon_share": "Поделиться",
+  "view_mode_normal": "Обычный режим",
+  "view_mode_page_layout": "Разметка страницы",
+  "view_mode_page_break": "Страничный режим",
+  "sheet_prev": "Предыдущий лист",
+  "sheet_next": "Следующий лист",
+  "sheet_list": "Все листы"
 }

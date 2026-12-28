@@ -467,5 +467,17 @@
   "chart_area": "Alan Grafiği",
   "chart_doughnut": "Halka Grafiği",
   "chart_stacked_bar": "Yığılmış Çubuk Grafiği",
-  "chart_radar": "Radar Grafiği"
+  "chart_radar": "Radar Grafiği",
+  "theme_system": "Sistem (Otomatik)",
+  "ribbon_tab_draw": "Çiz",
+  "ribbon_tab_page_layout": "Sayfa Düzeni",
+  "ribbon_tab_review": "Gözden Geçir",
+  "ribbon_tab_automate": "Otomatikleştir",
+  "ribbon_share": "Paylaş",
+  "view_mode_normal": "Normal Görünüm",
+  "view_mode_page_layout": "Sayfa Düzeni Görünümü",
+  "view_mode_page_break": "Sayfa Sonu Önizleme",
+  "sheet_prev": "Önceki Sayfa",
+  "sheet_next": "Sonraki Sayfa",
+  "sheet_list": "Tüm Sayfalar"
 }

@@ -11,14 +11,14 @@ DecimalMode = Literal["auto", "dot", "comma"]
 ChartSortMode = Literal["none", "asc", "desc"]
 EnterDirection = Literal["down", "right", "stay"]
 
-_VALID_THEMES = ("light", "dark", "high_contrast", "frutiger_aero", "win98", "luna", "aqua")
+_VALID_THEMES = ("system", "light", "dark", "high_contrast", "frutiger_aero", "win98", "luna", "aqua")
 
 
 @dataclass(slots=True)
 class AppSettings:
     """User-configurable appearance, editing, calculation, chart, and integration preferences."""
 
-    theme: str = "light"
+    theme: str = "system"
     language: str = "en"
     density: DensityMode = "compact"
     mobile_density: MobileDensityMode = "auto"
@@ -70,7 +70,7 @@ class AppSettings:
             else "down"
         )
         return AppSettings(
-            theme=self.theme if self.theme in _VALID_THEMES else "light",
+            theme=self.theme if self.theme in _VALID_THEMES else "system",
             language=self.language or "en",
             density=density,
             mobile_density=mobile_density,

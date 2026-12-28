@@ -467,5 +467,17 @@
   "chart_area": "Area Chart",
   "chart_doughnut": "Doughnut Chart",
   "chart_stacked_bar": "Stacked Bar Chart",
-  "chart_radar": "Radar Chart"
+  "chart_radar": "Radar Chart",
+  "theme_system": "Sisitemu (Ibyikora)",
+  "ribbon_tab_draw": "Shushanya",
+  "ribbon_tab_page_layout": "Imiterere y'Urupapuro",
+  "ribbon_tab_review": "Gusubiramo",
+  "ribbon_tab_automate": "Kwikora",
+  "ribbon_share": "Sangiza",
+  "view_mode_normal": "Imigaragarire Isanzwe",
+  "view_mode_page_layout": "Imiterere y'Urupapuro",
+  "view_mode_page_break": "Isuzuma ry'Impapuro",
+  "sheet_prev": "Urupapuro Rubanza",
+  "sheet_next": "Urupapuro Rukurikira",
+  "sheet_list": "Impapuro Zose"
 }

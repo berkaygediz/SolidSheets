@@ -74,50 +74,76 @@ class ThemeTokens:
     cell_fg_swatches: tuple[tuple[str, str], ...]
     cell_bg_swatches: tuple[tuple[str, str], ...]
     border_strong: str = "#667085"
+    ribbon_card_bg: str = "#FFFFFF"
+    ribbon_card_border: str = "#D4D4D8"
+    rail_bg: str = "#F1F1EE"
+    rail_text: str = "#18181B"
+    rail_hover: str = "#ECECE8"
+    rail_active: str = "#DCFCE7"
+    rail_active_text: str = "#14532D"
+    header_sel_bg: str = "#DCFCE7"
+    header_sel_text: str = "#15803D"
+    sel_border: str = "#15803D"
+    ref_palette: tuple[str, ...] = (
+        "#2563EB",
+        "#DC2626",
+        "#7C3AED",
+        "#15803D",
+        "#D97706",
+        "#0891B2",
+    )
     row_height: int = 23
     min_col_width: int = 84
     max_col_width: int = 300
     dock_min_width: int = 300
-    border_radius: int = 5
+    border_radius: int = 4
 
 
 ThemeColors = ThemeTokens
 
-_CHART_PALETTE_LIGHT = ("#1D4ED8", "#C2410C", "#B45309", "#6D28D9", "#3F6212", "#9F1239", "#475569", "#0E7490")
-_CHART_PALETTE_DARK = ("#6E95D6", "#D48B5C", "#75B789", "#C782B3", "#B8A55E", "#6EB8BA", "#9EA6B5", "#D17A7A")
+_CHART_PALETTE_LIGHT = ("#107C41", "#2F6FCF", "#C8601A", "#8350C8", "#13808A", "#C8372D", "#9C6C00", "#5A6B7D")
+_CHART_PALETTE_DARK = ("#5CC587", "#6EA8F7", "#F0965A", "#B394EE", "#4CC7CF", "#F07B6E", "#F2C14E", "#A9B6C4")
 _CHART_PALETTE_HC = ("#F59E0B", "#2DD4BF", "#F43F5E", "#A3E635", "#FFFFFF", "#E879F9", "#FDE047", "#38BDF8")
 
 _FG_SWATCHES = (
-    ("Default", ""), ("Ink", "#18181B"), ("Blue", "#1D4ED8"),
-    ("Forest", "#15803D"), ("Crimson", "#B91C1C"), ("Plum", "#6D28D9"), ("Ochre", "#B45309"),
+    ("Default", ""), ("Ink", "#18181B"), ("Emerald", "#107C41"),
+    ("Blue", "#1D4ED8"), ("Crimson", "#B91C1C"), ("Plum", "#6D28D9"), ("Ochre", "#B45309"),
 )
 _BG_SWATCHES = (
-    ("None", ""), ("Blue Tint", "#E8F0FE"), ("Sage Tint", "#DCFCE7"),
+    ("None", ""), ("Sage Tint", "#DFF1E6"), ("Blue Tint", "#E8F0FE"),
     ("Sand Tint", "#FEF3C7"), ("Rose Tint", "#FFE4E6"), ("Stone Tint", "#E7E5E4"), ("Lavender Tint", "#F3E8FF"),
 )
 
 LIGHT = ThemeTokens(
     name="light", is_dark=False, window="#F7F7F5", base="#FFFFFF", alt_base="#FAFAF8",
     text="#18181B", subtext="#52525B", border="#D4D4D8", header_bg="#F1F1EE",
-    header_text="#27272A", selection_bg="#E8F0FE", selection_text="#1E3A8A",
+    header_text="#27272A", selection_bg="#DCFCE7", selection_text="#14532D",
     toolbar_bg="#F7F7F5", button_bg="#FFFFFF", button_hover="#ECECE8",
-    button_checked="#DBEAFE", input_bg="#FFFFFF", accent="#1D4ED8", accent_alt="#1E40AF",
+    button_checked="#DCFCE7", input_bg="#FFFFFF", accent="#15803D", accent_alt="#166534",
     danger="#BE123C", success="#15803D", warning="#B45309", match_bg="#FEF08A",
     match_current_bg="#F59E0B", error_text="#BE123C", chart_bg="#FFFFFF",
     chart_fg="#18181B", chart_grid="#D4D4D0", chart_palette=_CHART_PALETTE_LIGHT,
     cell_fg_swatches=_FG_SWATCHES, cell_bg_swatches=_BG_SWATCHES, border_strong="#667085",
+    ribbon_card_bg="#FFFFFF", ribbon_card_border="#D4D4D8",
+    rail_bg="#F1F1EE", rail_text="#18181B", rail_hover="#ECECE8",
+    rail_active="#DCFCE7", rail_active_text="#14532D",
+    header_sel_bg="#DCFCE7", header_sel_text="#15803D", sel_border="#15803D",
 )
 
 DARK = ThemeTokens(
     name="dark", is_dark=True, window="#1E1F22", base="#1E1F22", alt_base="#25272C",
     text="#DFE1E5", subtext="#9DA3AE", border="#3C4049", header_bg="#26282E",
-    header_text="#CFD3DA", selection_bg="#2E436E", selection_text="#FFFFFF",
+    header_text="#CFD3DA", selection_bg="#1E4631", selection_text="#FFFFFF",
     toolbar_bg="#26282E", button_bg="#30333B", button_hover="#3B3F49",
-    button_checked="#2E436E", input_bg="#18191C", accent="#548AF7", accent_alt="#6E95D6",
-    danger="#D96B78", success="#6DAE7D", warning="#CCA35E", match_bg="#4E4226",
+    button_checked="#1E4631", input_bg="#18191C", accent="#4ADE80", accent_alt="#22C55E",
+    danger="#D96B78", success="#4ADE80", warning="#CCA35E", match_bg="#4E4226",
     match_current_bg="#735F2F", error_text="#E5737F", chart_bg="#16181C",
     chart_fg="#DFE1E5", chart_grid="#393D47", chart_palette=_CHART_PALETTE_DARK,
     cell_fg_swatches=_FG_SWATCHES, cell_bg_swatches=_BG_SWATCHES, border_strong="#8A93A2",
+    ribbon_card_bg="#25272C", ribbon_card_border="#3C4049",
+    rail_bg="#18191C", rail_text="#DFE1E5", rail_hover="#2D3038",
+    rail_active="#1E4631", rail_active_text="#FFFFFF",
+    header_sel_bg="#1E4631", header_sel_text="#4ADE80", sel_border="#15803D",
 )
 
 HIGH_CONTRAST = ThemeTokens(
@@ -130,6 +156,10 @@ HIGH_CONTRAST = ThemeTokens(
     match_current_bg="#10B981", error_text="#FF5252", chart_bg="#000000",
     chart_fg="#FFFFFF", chart_grid="#737373", chart_palette=_CHART_PALETTE_HC,
     cell_fg_swatches=_FG_SWATCHES, cell_bg_swatches=_BG_SWATCHES, border_strong="#FFFFFF",
+    ribbon_card_bg="#000000", ribbon_card_border="#D4D4D4",
+    rail_bg="#141414", rail_text="#FFFFFF", rail_hover="#262626",
+    rail_active="#F59E0B", rail_active_text="#000000",
+    header_sel_bg="#262626", header_sel_text="#F59E0B", sel_border="#F59E0B",
 )
 
 def _make_theme(
@@ -148,7 +178,12 @@ def _make_theme(
         match_bg="#FEF08A", match_current_bg="#F59E0B", error_text="#BE123C",
         chart_bg=base, chart_fg=text, chart_grid=border,
         chart_palette=_CHART_PALETTE_LIGHT, cell_fg_swatches=_FG_SWATCHES,
-        cell_bg_swatches=_BG_SWATCHES, border_strong=border_strong, border_radius=border_radius,
+        cell_bg_swatches=_BG_SWATCHES, border_strong=border_strong,
+        ribbon_card_bg=base, ribbon_card_border=border,
+        rail_bg=header_bg, rail_text=text, rail_hover=button_hover,
+        rail_active=sel_bg, rail_active_text=sel_text,
+        header_sel_bg=sel_bg, header_sel_text=sel_text, sel_border=accent,
+        border_radius=border_radius,
     )
 
 
@@ -216,8 +251,9 @@ def palette_for(tokens: ThemeTokens) -> QPalette:
     return palette
 
 
-def table_stylesheet(tokens: ThemeTokens) -> str:
+def table_stylesheet(tokens: ThemeTokens, chrome_tokens: ThemeTokens | None = None) -> str:
     """Compact style sheet for QTableView spreadsheet grids and headers."""
+    hdr = chrome_tokens or tokens
     return f"""
     QTableView {{
         background-color: {tokens.base};
@@ -229,20 +265,20 @@ def table_stylesheet(tokens: ThemeTokens) -> str:
         border: none;
     }}
     QHeaderView::section {{
-        background-color: {tokens.header_bg};
-        color: {tokens.header_text};
+        background-color: {hdr.header_bg};
+        color: {hdr.header_text};
         border: none;
-        border-right: 1px solid {tokens.border};
-        border-bottom: 1px solid {tokens.border};
+        border-right: 1px solid {hdr.border};
+        border-bottom: 1px solid {hdr.border};
         padding: 2px 6px;
-        font-weight: 600;
+        font-weight: 500;
         font-size: 11px;
     }}
     QTableCornerButton::section {{
-        background-color: {tokens.header_bg};
+        background-color: {hdr.header_bg};
         border: none;
-        border-right: 1px solid {tokens.border};
-        border-bottom: 1px solid {tokens.border};
+        border-right: 1px solid {hdr.border};
+        border-bottom: 1px solid {hdr.border};
     }}
     """
 
@@ -370,6 +406,68 @@ def chrome_stylesheet(tokens: ThemeTokens, compact: bool = True) -> str:
         background-color: {tokens.toolbar_bg};
         border-top: 1px solid {tokens.border};
     }}
+    QFrame#SheetTabStrip {{
+        background-color: {tokens.toolbar_bg};
+        border-bottom: 1px solid {tokens.border};
+    }}
+    QFrame#StatusStrip {{
+        background-color: {tokens.window};
+    }}
+    QTabBar#SheetTabBar::tab {{
+        background-color: transparent;
+        color: {tokens.subtext};
+        border: none;
+        border-bottom: 2px solid transparent;
+        padding: 3px 12px;
+        margin-right: 2px;
+        font-size: 11px;
+        font-weight: 500;
+    }}
+    QTabBar#SheetTabBar::tab:hover {{
+        color: {tokens.text};
+        background-color: {tokens.button_hover};
+    }}
+    QTabBar#SheetTabBar::tab:selected {{
+        background-color: {tokens.ribbon_card_bg};
+        color: {tokens.accent};
+        font-weight: 700;
+        border-bottom: 2px solid {tokens.accent};
+    }}
+    QPushButton#SheetChromeBtn, QToolButton#SheetChromeBtn {{
+        background-color: transparent;
+        color: {tokens.subtext};
+        border: 1px solid transparent;
+        border-radius: 3px;
+        padding: 0px;
+        font-size: 12px;
+        font-weight: 600;
+    }}
+    QPushButton#SheetChromeBtn:hover, QToolButton#SheetChromeBtn:hover {{
+        background-color: {tokens.button_hover};
+        color: {tokens.text};
+    }}
+    QPushButton#SheetChromeBtn:checked, QToolButton#SheetChromeBtn:checked {{
+        background-color: {tokens.selection_bg};
+        color: {tokens.accent};
+        border-color: {tokens.accent};
+    }}
+    QWidget#FormulaBarHost {{
+        background-color: {tokens.window};
+        border-bottom: 1px solid {tokens.border};
+    }}
+    QPushButton#FormulaIconBtn {{
+        background-color: transparent;
+        color: {tokens.subtext};
+        border: 1px solid transparent;
+        border-radius: {r}px;
+        padding: 2px 4px;
+        font-size: 12px;
+        font-weight: 600;
+    }}
+    QPushButton#FormulaIconBtn:hover {{
+        background-color: {tokens.button_hover};
+        color: {tokens.text};
+    }}
     QLabel#BottomStatusLabel {{ color: {tokens.subtext}; font-size: 11px; }}
     QStatusBar {{ background-color: {tokens.toolbar_bg}; color: {tokens.subtext}; border-top: 1px solid {tokens.border}; font-size: 11px; }}
     QLabel {{ color: {tokens.text}; }}
@@ -410,14 +508,14 @@ def chrome_stylesheet(tokens: ThemeTokens, compact: bool = True) -> str:
         margin: -4px 0;
         border-radius: 6px;
     }}
-    QScrollBar:vertical {{ background: transparent; width: 8px; border: none; margin: 2px 1px; }}
-    QScrollBar::handle:vertical {{ background: {tokens.border}; min-height: 28px; border-radius: 3px; }}
-    QScrollBar::handle:vertical:hover {{ background: {tokens.border_strong}; }}
+    QScrollBar:vertical {{ background: {tokens.header_bg}; width: 12px; border: none; margin: 0px; }}
+    QScrollBar::handle:vertical {{ background: {tokens.border_strong}; min-height: 32px; border-radius: 5px; margin: 2px; }}
+    QScrollBar::handle:vertical:hover {{ background: {tokens.accent}; }}
     QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height: 0px; border: none; background: none; }}
     QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{ background: none; }}
-    QScrollBar:horizontal {{ background: transparent; height: 8px; border: none; margin: 1px 2px; }}
-    QScrollBar::handle:horizontal {{ background: {tokens.border}; min-width: 28px; border-radius: 3px; }}
-    QScrollBar::handle:horizontal:hover {{ background: {tokens.border_strong}; }}
+    QScrollBar:horizontal {{ background: {tokens.header_bg}; height: 12px; border: none; margin: 0px; }}
+    QScrollBar::handle:horizontal {{ background: {tokens.border_strong}; min-width: 32px; border-radius: 5px; margin: 2px; }}
+    QScrollBar::handle:horizontal:hover {{ background: {tokens.accent}; }}
     QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {{ width: 0px; border: none; background: none; }}
     QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal {{ background: none; }}
     QScrollArea {{ border: none; background-color: transparent; }}
@@ -429,29 +527,33 @@ def chrome_stylesheet(tokens: ThemeTokens, compact: bool = True) -> str:
     QListWidget {{ background-color: {tokens.base}; color: {tokens.text}; border: 1px solid {tokens.border}; border-radius: {r}px; }}
     QListWidget::item:selected {{ background-color: {tokens.selection_bg}; color: {tokens.selection_text}; }}
     QFrame#StartScreenRail {{
-        background-color: {tokens.header_bg};
+        background-color: {tokens.rail_bg};
         border-right: 1px solid {tokens.border};
     }}
     QFrame#StartScreenRail[compact="true"] {{
         border-right: none;
         border-bottom: 1px solid {tokens.border};
     }}
+    QLabel#RailBrandTitle, QLabel#RailAutosaveLabel {{
+        color: {tokens.rail_text};
+        background-color: transparent;
+    }}
     QWidget#StartScreenRoot {{
         background-color: {tokens.window};
         color: {tokens.text};
     }}
     QFrame#StartScreenCard {{
-        background-color: {tokens.base};
+        background-color: {tokens.ribbon_card_bg};
         border: 1px solid {tokens.border};
-        border-radius: {r + 2}px;
+        border-radius: {r}px;
     }}
     QFrame#StartRecentPanel {{
-        background-color: {tokens.header_bg};
+        background-color: {tokens.ribbon_card_bg};
         border: 1px solid {tokens.border};
-        border-radius: {r + 2}px;
+        border-radius: {r}px;
     }}
     QPushButton#StartActionBtn {{
-        background-color: {tokens.base};
+        background-color: {tokens.button_bg};
         color: {tokens.text};
         border: 1px solid {tokens.border_strong};
         border-radius: {r}px;
@@ -481,23 +583,23 @@ def chrome_stylesheet(tokens: ThemeTokens, compact: bool = True) -> str:
         border-color: {tokens.border_strong};
     }}
     QPushButton#StartNavBtn {{
-        background-color: {tokens.base};
-        color: {tokens.text};
-        border: 1px solid {tokens.border};
+        background-color: transparent;
+        color: {tokens.rail_text};
+        border: 1px solid transparent;
         border-radius: {r}px;
-        padding: 6px 10px;
+        padding: 7px 10px;
         font-size: 13px;
         font-weight: 500;
         text-align: center;
     }}
     QPushButton#StartNavBtn:hover {{
-        background-color: {tokens.button_hover};
-        border-color: {tokens.accent};
+        background-color: {tokens.rail_hover};
+        border-color: {tokens.border};
     }}
     QPushButton#StartNavBtn[active="true"] {{
-        background-color: {tokens.selection_bg};
-        color: {tokens.selection_text};
-        border: 1.5px solid {tokens.accent};
+        background-color: {tokens.rail_active};
+        color: {tokens.rail_active_text};
+        border: 1px solid {tokens.accent};
         font-weight: 600;
     }}
     QPushButton#StartNavBtn:disabled {{
@@ -507,7 +609,7 @@ def chrome_stylesheet(tokens: ThemeTokens, compact: bool = True) -> str:
     }}
     QPushButton#StartBackBtn {{
         background-color: {tokens.base};
-        color: {tokens.text};
+        color: {tokens.rail_text};
         border: 1px solid {tokens.border};
         border-radius: {r}px;
         padding: 4px;
@@ -515,7 +617,7 @@ def chrome_stylesheet(tokens: ThemeTokens, compact: bool = True) -> str:
         font-weight: 600;
     }}
     QPushButton#StartBackBtn:hover {{
-        background-color: {tokens.button_hover};
+        background-color: {tokens.rail_hover};
         border-color: {tokens.accent};
     }}
     QPushButton#StartBackBtn:disabled {{
@@ -553,10 +655,10 @@ def chrome_stylesheet(tokens: ThemeTokens, compact: bool = True) -> str:
         border-color: {tokens.border};
     }}
     QPushButton#StartTemplateCard {{
-        background-color: {tokens.base};
+        background-color: {tokens.ribbon_card_bg};
         color: {tokens.text};
         border: 1px solid {tokens.border};
-        border-radius: {r + 2}px;
+        border-radius: {r}px;
         padding: 0px;
         text-align: left;
     }}
@@ -612,10 +714,14 @@ def chrome_stylesheet(tokens: ThemeTokens, compact: bool = True) -> str:
     QPushButton#RibbonTabBtn {{
         background-color: transparent;
         color: {tokens.subtext};
-        border: none;
-        border-radius: {r}px;
-        padding: 4px 11px;
-        font-size: 12px;
+        border: 1px solid transparent;
+        border-bottom: none;
+        border-top-left-radius: {r}px;
+        border-top-right-radius: {r}px;
+        border-bottom-left-radius: 0px;
+        border-bottom-right-radius: 0px;
+        padding: 4px 12px;
+        font-size: 13px;
         font-weight: 500;
     }}
     QPushButton#RibbonTabBtn:hover {{
@@ -623,8 +729,49 @@ def chrome_stylesheet(tokens: ThemeTokens, compact: bool = True) -> str:
         color: {tokens.text};
     }}
     QPushButton#RibbonTabBtn[active="true"] {{
-        color: {tokens.accent};
-        font-weight: 700;
+        background-color: {tokens.base};
+        color: {tokens.text};
+        border-top: 1px solid {tokens.border};
+        border-left: 1px solid {tokens.border};
+        border-right: 1px solid {tokens.border};
+        border-bottom: none;
+        font-weight: 600;
+    }}
+    QToolButton#RibbonBigBtn {{
+        background-color: transparent;
+        color: {tokens.text};
+        border: 1px solid transparent;
+        border-radius: {r}px;
+        padding: 3px 7px;
+        font-size: 11px;
+        font-weight: 500;
+    }}
+    QToolButton#RibbonBigBtn:hover {{
+        background-color: {tokens.button_hover};
+        border-color: {tokens.border};
+    }}
+    QToolButton#RibbonBigBtn:checked {{
+        background-color: {tokens.selection_bg};
+        color: {tokens.selection_text};
+        border-color: {tokens.accent};
+    }}
+    QToolButton#RibbonBigBtn:disabled {{
+        color: {tokens.subtext};
+    }}
+    QFrame#RibbonSep {{
+        background-color: {tokens.border};
+    }}
+    QFrame#RibbonBodyFrame {{
+        background-color: {tokens.base};
+        border-bottom: 1px solid {tokens.border};
+    }}
+    QFrame#RibbonCardFrame {{
+        background-color: transparent;
+        border: none;
+    }}
+    QScrollArea#RibbonBodyScroll {{
+        background-color: transparent;
+        border: none;
     }}
     QToolButton#RibbonQuickBtn, QToolButton#RibbonCollapseBtn {{
         background-color: {tokens.button_bg};
@@ -691,14 +838,6 @@ def chrome_stylesheet(tokens: ThemeTokens, compact: bool = True) -> str:
     QPushButton#RibbonQuickExportBtn:hover {{
         background-color: {tokens.button_hover};
         border-color: {tokens.accent};
-    }}
-    QFrame#RibbonBodyFrame {{
-        background-color: {tokens.base};
-        border-bottom: 1px solid {tokens.border};
-    }}
-    QScrollArea#RibbonBodyScroll {{
-        background-color: {tokens.base};
-        border: none;
     }}
     QFrame#RibbonGroup {{
         background-color: transparent;

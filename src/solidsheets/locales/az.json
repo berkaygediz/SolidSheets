@@ -467,5 +467,17 @@
   "chart_area": "Area Chart",
   "chart_doughnut": "Doughnut Chart",
   "chart_stacked_bar": "Stacked Bar Chart",
-  "chart_radar": "Radar Chart"
+  "chart_radar": "Radar Chart",
+  "theme_system": "Sistem (Avtomatik)",
+  "ribbon_tab_draw": "Çək",
+  "ribbon_tab_page_layout": "Səhifə Düzəni",
+  "ribbon_tab_review": "Nəzərdən Keçir",
+  "ribbon_tab_automate": "Avtomatlaşdır",
+  "ribbon_share": "Paylaş",
+  "view_mode_normal": "Normal Görünüş",
+  "view_mode_page_layout": "Səhifə Düzəni",
+  "view_mode_page_break": "Səhifə Sonu Önizləmə",
+  "sheet_prev": "Əvvəlki Vərəq",
+  "sheet_next": "Növbəti Vərəq",
+  "sheet_list": "Bütün Vərəqlər"
 }

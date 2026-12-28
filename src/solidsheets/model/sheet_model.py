@@ -215,10 +215,10 @@ class SheetModel(QAbstractTableModel):
             self.endResetModel()
         elif result.sheet_index == self._sheet_index and result.rect is not None:
             rect = result.rect.normalized()
-            top_left = self.index(0, 0)
+            top_left = self.index(max(0, rect.top), max(0, rect.left))
             bot_right = self.index(
-                max(rect.bottom, self.rowCount() - 1),
-                max(rect.right, self.columnCount() - 1),
+                min(max(0, self.rowCount() - 1), rect.bottom),
+                min(max(0, self.columnCount() - 1), rect.right),
             )
             self.dataChanged.emit(top_left, bot_right)
         else:

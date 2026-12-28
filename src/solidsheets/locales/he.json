@@ -467,5 +467,17 @@
   "chart_area": "Area Chart",
   "chart_doughnut": "Doughnut Chart",
   "chart_stacked_bar": "Stacked Bar Chart",
-  "chart_radar": "Radar Chart"
+  "chart_radar": "Radar Chart",
+  "theme_system": "מערכת (אוטומטי)",
+  "ribbon_tab_draw": "ציור",
+  "ribbon_tab_page_layout": "פריסת עמוד",
+  "ribbon_tab_review": "סקירה",
+  "ribbon_tab_automate": "אוטומציה",
+  "ribbon_share": "שיתוף",
+  "view_mode_normal": "תצוגה רגילה",
+  "view_mode_page_layout": "פריסת עמוד",
+  "view_mode_page_break": "תצוגה מקדימה של מעברי עמוד",
+  "sheet_prev": "גיליון קודם",
+  "sheet_next": "גיליון הבא",
+  "sheet_list": "כל הגיליונות"
 }

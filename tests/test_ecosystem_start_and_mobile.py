@@ -29,7 +29,7 @@ def test_start_screen_pages_templates_and_recent_dates(qtbot, tmp_path: Path) ->
     assert win.start_screen._home_cards[0]._thumb.height() == 84
     win.start_screen.select_page("new")
     assert len(win.start_screen._new_cards) == 30
-    assert win.start_screen._new_cards[0].height() == 204
+    assert win.start_screen._new_cards[0].height() == 168
     win.start_screen.select_page("home")
     assert win.is_start_screen_active() is True
     assert win.has_open_document is False
@@ -87,7 +87,18 @@ def test_ribbon_tabs_uniform_height_collapse_and_mobile_touch_targets(qtbot) -> 
     qtbot.waitExposed(win)
 
     heights = set()
-    for tab_id in ("file", "home", "insert", "formulas", "data", "charts", "view", "help"):
+    for tab_id in (
+        "file",
+        "home",
+        "insert",
+        "draw",
+        "page_layout",
+        "formulas",
+        "data",
+        "review",
+        "view",
+        "automate",
+    ):
         win.ribbon.set_active_tab(tab_id, animate=False)
         assert win.ribbon.active_tab == tab_id
         heights.add(win.ribbon.body_height)
@@ -110,7 +121,7 @@ def test_ribbon_tabs_uniform_height_collapse_and_mobile_touch_targets(qtbot) -> 
     assert win.ribbon.fg_swatch.minimumHeight() >= 44
     assert win.ribbon.bg_swatch.minimumHeight() >= 44
     assert win.grid.verticalHeader().defaultSectionSize() == 34
-    assert win.sheet_tabs.height() == 38
+    assert win.sheet_tabs.height() == 64
     assert win.start_screen._compact is True
 
     # Embedded Backstage Options uses top horizontal category pill strip (no second sidebar!) & combo theme picker
@@ -152,7 +163,7 @@ def test_ribbon_tabs_uniform_height_collapse_and_mobile_touch_targets(qtbot) -> 
     assert win.ribbon.isVisible() is True
     assert win.mobile_header.isVisible() is False
     assert win.ribbon.quick_export_btn.isVisible() is True
-    assert win.sheet_tabs.height() == 30
+    assert win.sheet_tabs.height() == 54
     assert win.start_screen._compact is False
 
 

@@ -13,6 +13,9 @@ from unified_libs.sheet import (
     CellStyle as UlCellStyle,
 )
 from unified_libs.sheet import (
+    MergedRange as UlMergedRange,
+)
+from unified_libs.sheet import (
     Sheet as UlSheet,
 )
 from unified_libs.sheet import (
@@ -26,6 +29,7 @@ from unified_libs.xlsx import read_xlsx_file, write_xlsx_file
 from solidsheets.core.cell import Cell, cell_from_raw
 from solidsheets.core.document import Document
 from solidsheets.core.formatting import DEFAULT_FORMAT, CellFormat, NumberFormat
+from solidsheets.core.selection import Rect
 from solidsheets.core.sheet import Sheet
 from solidsheets.io.csv_io import CancelledError, ProgressCallback
 from solidsheets.io.xlsx_fast import write_xlsx_fast
@@ -45,6 +49,7 @@ def _format_xlsx_val(val: object) -> str:
     if isinstance(val, bool):
         return "TRUE" if val else "FALSE"
     return str(val)
+
 
 _OOXML_NUMBER_FORMATS: dict[NumberFormat, str] = {
     "integer": "#,##0",
@@ -97,6 +102,58 @@ def _format_cell_raw(
     return str(value)
 
 
+def _ul_style_to_cell_format(st: UlCellStyle) -> CellFormat:
+    nf = _map_number_format(st.num_fmt)
+    h_align = st.h_align if st.h_align in ("left", "center", "right") else "auto"
+    v_align = st.v_align if st.v_align in ("top", "center", "bottom") else "center"
+    fmt = CellFormat(
+        number_format=nf,
+        bold=st.bold,
+        italic=st.italic,
+        underline=st.underline,
+        strikethrough=st.strikethrough,
+        align=h_align,  # type: ignore[arg-type]
+        v_align=v_align,  # type: ignore[arg-type]
+        wrap_text=st.wrap_text,
+        fg_color=st.font_color or None,
+        bg_color=st.fill_color or None,
+        font_family=st.font_family or None,
+        font_size=st.font_size,
+        border_top=st.border_top or None,
+        border_right=st.border_right or None,
+        border_bottom=st.border_bottom or None,
+        border_left=st.border_left or None,
+        custom_num_fmt=st.num_fmt if (st.num_fmt and nf == "general") else None,
+    )
+    return DEFAULT_FORMAT if fmt.is_default() else fmt
+
+
+def _cell_format_to_ul_style(fmt: CellFormat, *, force_bold: bool = False) -> UlCellStyle:
+    num_fmt = (
+        _OOXML_NUMBER_FORMATS.get(fmt.number_format)
+        if fmt.number_format != "general"
+        else fmt.custom_num_fmt
+    )
+    return UlCellStyle(
+        font_family=fmt.font_family,
+        font_size=fmt.font_size,
+        bold=(force_bold or fmt.bold),
+        italic=fmt.italic,
+        underline=fmt.underline,
+        strikethrough=fmt.strikethrough,
+        font_color=fmt.fg_color or None,
+        fill_color=fmt.bg_color or None,
+        h_align=fmt.align if fmt.align in ("left", "center", "right") else None,
+        v_align=fmt.v_align if fmt.v_align != "center" else None,
+        wrap_text=fmt.wrap_text,
+        num_fmt=num_fmt,
+        border_top=fmt.border_top,
+        border_right=fmt.border_right,
+        border_bottom=fmt.border_bottom,
+        border_left=fmt.border_left,
+    )
+
+
 def read_xlsx(
     path: str,
     cancel_event: threading.Event | None = None,
@@ -121,33 +178,21 @@ def read_xlsx(
                 else UlCellStyle()
             )
             raw = _format_cell_raw(ucell.value, ucell.formula, st.num_fmt, ul_wb.date_1904)
-            if not raw and st == UlCellStyle():
+            fmt = _ul_style_to_cell_format(st)
+            if not raw and fmt.is_default():
                 continue
-            nf = _map_number_format(st.num_fmt)
-            h_align = st.h_align if st.h_align in ("left", "center", "right") else "auto"
-            if (
-                st.bold
-                or st.italic
-                or st.underline
-                or st.font_color
-                or st.fill_color
-                or h_align != "auto"
-                or nf != "general"
-            ):
-                fmt = CellFormat(
-                    number_format=nf,
-                    bold=st.bold,
-                    italic=st.italic,
-                    underline=st.underline,
-                    align=h_align,  # type: ignore[arg-type]
-                    fg_color=st.font_color or "",
-                    bg_color=st.fill_color or "",
-                )
-            else:
-                fmt = DEFAULT_FORMAT
             edits.append((r, c, cell_from_raw(raw, fmt=fmt)))
         if edits:
             sheet.apply_bulk(edits)
+        # Convert OOXML character-widths (~7.5px/char + 8px padding) and pt heights (pt * 1.333)
+        for col_idx, char_w in ul_sh.col_widths.items():
+            if char_w > 0:
+                sheet.col_widths[col_idx] = max(36, min(600, int(round(char_w * 7.5 + 8))))
+        for row_idx, pt_h in ul_sh.row_heights.items():
+            if pt_h > 0:
+                sheet.row_heights[row_idx] = max(16, min(400, int(round(pt_h * 96.0 / 72.0))))
+        for mr in ul_sh.merges:
+            sheet.merged_ranges.append(Rect(mr.r1, mr.c1, mr.r2, mr.c2).normalized())
         sheet.frozen_rows = ul_sh.frozen_rows
         sheet.frozen_cols = ul_sh.frozen_cols
         sheets.append(sheet)
@@ -183,7 +228,7 @@ def write_xlsx(
     for s_idx, sheet in enumerate(doc.sheets):
         ul_sh = UlSheet(
             name=sheet.name[:31] or f"Sheet{s_idx + 1}",
-            frozen_rows=sheet.frozen_rows or 1,
+            frozen_rows=sheet.frozen_rows,
             frozen_cols=sheet.frozen_cols,
         )
         used_r, used_c = sheet.used_bounds()
@@ -195,7 +240,7 @@ def write_xlsx(
                 for c in range(used_c):
                     cell = sheet.get(r, c)
                     raw = cell.raw
-                    if not raw and cell.fmt.is_default() and r > 0:
+                    if not raw and cell.fmt.is_default():
                         continue
                     formula: str | None = raw if raw.startswith("=") else None
                     val: object = None
@@ -206,21 +251,7 @@ def write_xlsx(
                     else:
                         val = raw
                     col_max[c] = max(col_max[c], len(str(val if val is not None else raw)))
-                    fmt = cell.fmt
-                    num_fmt = (
-                        _OOXML_NUMBER_FORMATS.get(fmt.number_format)
-                        if fmt.number_format != "general"
-                        else None
-                    )
-                    ul_style = UlCellStyle(
-                        bold=(r == 0 or fmt.bold),
-                        italic=fmt.italic,
-                        underline=fmt.underline,
-                        font_color=fmt.fg_color or None,
-                        fill_color=fmt.bg_color or None,
-                        h_align=fmt.align if fmt.align in ("left", "center", "right") else None,
-                        num_fmt=num_fmt,
-                    )
+                    ul_style = _cell_format_to_ul_style(cell.fmt, force_bold=(r == 0))
                     st_id = ul_wb.intern_style(ul_style) if ul_style != UlCellStyle() else 0
                     ul_sh.cells[(r, c)] = UlCell(
                         value=val if isinstance(val, (type(None), bool, int, float, str)) else str(val),
@@ -228,7 +259,16 @@ def write_xlsx(
                         style_id=st_id,
                     )
             for c_idx, width in enumerate(col_max):
-                ul_sh.col_widths[c_idx] = float(min(max(width + 2, 10), 60))
+                if c_idx in sheet.col_widths:
+                    ul_sh.col_widths[c_idx] = max(6.0, round((sheet.col_widths[c_idx] - 8) / 7.5, 2))
+                else:
+                    ul_sh.col_widths[c_idx] = float(min(max(width + 2, 10), 60))
+        for row_idx, px_h in sheet.row_heights.items():
+            if px_h > 0:
+                ul_sh.row_heights[row_idx] = round(px_h * 72.0 / 96.0, 2)
+        for mr in sheet.merged_ranges:
+            norm = mr.normalized()
+            ul_sh.merges.append(UlMergedRange(norm.top, norm.left, norm.bottom, norm.right))
         ul_wb.sheets.append(ul_sh)
         if progress_cb is not None:
             progress_cb(min(90, int((s_idx + 1) * 90 / total_sheets)), "")

@@ -36,7 +36,7 @@ from solidsheets.ui.session_controller import SessionController
 from solidsheets.ui.sheet_tabs import SheetTabsBar
 from solidsheets.ui.sheet_view import SheetView
 from solidsheets.ui.start_screen import StartScreenView, build_template_document
-from solidsheets.ui.theme import THEMES
+from solidsheets.ui.theme import resolve_theme_tokens
 from solidsheets.ui.toolbar import MainToolbar
 
 
@@ -60,7 +60,7 @@ class MainWindow(QMainWindow):
         self.language_tag = self.app_settings.language
         self.strings = load_locale(self.language_tag)
         self.theme_name = self.app_settings.theme
-        self._tokens = THEMES[self.theme_name]
+        self._tokens = resolve_theme_tokens(self.theme_name)
         self._has_open_document = not show_start
         self.setMinimumSize(320, 480)
         geom = self.settings.value("windowGeometry")
@@ -124,6 +124,11 @@ class MainWindow(QMainWindow):
         self.ribbon.numberFormatChanged.connect(lambda nf: self.apply_format(number_format=nf))
         self.ribbon.fgColorChanged.connect(lambda fg: self.apply_format(fg_color=fg))
         self.ribbon.bgColorChanged.connect(lambda bg: self.apply_format(bg_color=bg))
+        self.ribbon.fontFamilyChanged.connect(lambda fam: self.apply_format(font_family=fam))
+        self.ribbon.fontSizeChanged.connect(lambda sz: self.apply_format(font_size=sz))
+        self.ribbon.bordersRequested.connect(self.grid.apply_borders_preset)
+        self.ribbon.mergeToggleRequested.connect(self.grid.toggle_merge_selection)
+        self.ribbon.wrapTextToggled.connect(lambda on: self.apply_format(wrap_text=on))
 
         self.start_screen.settingsChanged.connect(self.session.apply_settings)
         self.start_screen.rail_autosave_sw.toggled.connect(self._on_rail_autosave_toggled)
@@ -229,6 +234,14 @@ class MainWindow(QMainWindow):
         self.progress_bar = self.sheet_tabs.progress_bar
         self.cancel_io_btn = self.sheet_tabs.cancel_io_btn
         self.show_status(self.t("status_ready"))
+
+    def _on_view_mode_changed(self, mode_id: str) -> None:
+        if mode_id == "page_layout":
+            self.open_start_screen("print")
+        elif mode_id == "page_break":
+            self.show_status(self.t("view_mode_page_break"), 2500)
+        else:
+            self.show_status(self.t("status_ready"))
 
     def _on_rail_autosave_toggled(self, enabled: bool) -> None:
         self.app_settings.autosave_minutes = 5 if enabled else 0
@@ -347,7 +360,27 @@ class MainWindow(QMainWindow):
         self.graph_dock.chartRequested.connect(self.run_chart)
         self.sheet_model.documentMutated.connect(self._on_document_mutated)
         self.formula_bar.formulaCommitted.connect(
-            lambda raw: (self.grid.set_raw_text(*self.grid.current_coord(), raw), self.grid.setFocus())
+            lambda raw: (
+                self.grid.set_formula_preview(""),
+                self.grid.set_raw_text(*self.grid.current_coord(), raw),
+                self.grid.setFocus(),
+            )
+        )
+        self.formula_bar.formulaTextChanged.connect(
+            lambda txt: self.grid.set_formula_preview(
+                txt if (self.formula_bar.editor.hasFocus() or (self.formula_bar._overlay_editor is not None and self.formula_bar._overlay_editor.hasFocus())) else ""
+            )
+        )
+        self.grid.set_formula_point_bridge(
+            self.formula_bar.is_point_mode_active,
+            self.formula_bar.insert_point_reference,
+        )
+        self.grid.inlineFormulaChanged.connect(
+            lambda txt: (
+                self.formula_bar.editor.blockSignals(True),
+                self.formula_bar.editor.setPlainText(txt),
+                self.formula_bar.editor.blockSignals(False),
+            )
         )
         self.formula_bar.jumpRequested.connect(self.grid.go_to_cell)
         self.formula_bar.set_context_provider(self.session.get_fx_context)
@@ -359,6 +392,7 @@ class MainWindow(QMainWindow):
         self.sheet_tabs.deleteRequested.connect(self.session.delete_sheet)
         self.sheet_tabs.reorderRequested.connect(self.session.reorder_sheet)
         self.sheet_tabs.zoomChanged.connect(self.session.set_zoom_percent)
+        self.sheet_tabs.viewModeChanged.connect(self._on_view_mode_changed)
         self.bridge.table_received.connect(self.session.on_bridge_table)
         self.bridge.embedded_chart_requested.connect(
             self.session.on_embedded_chart_requested

@@ -467,5 +467,17 @@
   "chart_area": "Area Chart",
   "chart_doughnut": "Doughnut Chart",
   "chart_stacked_bar": "Stacked Bar Chart",
-  "chart_radar": "Radar Chart"
+  "chart_radar": "Radar Chart",
+  "theme_system": "系统 (自动)",
+  "ribbon_tab_draw": "绘图",
+  "ribbon_tab_page_layout": "页面布局",
+  "ribbon_tab_review": "审阅",
+  "ribbon_tab_automate": "自动化",
+  "ribbon_share": "共享",
+  "view_mode_normal": "普通视图",
+  "view_mode_page_layout": "页面布局",
+  "view_mode_page_break": "分页预览",
+  "sheet_prev": "上一工作表",
+  "sheet_next": "下一工作表",
+  "sheet_list": "所有工作表"
 }

@@ -467,5 +467,17 @@
   "chart_area": "Area Chart",
   "chart_doughnut": "Doughnut Chart",
   "chart_stacked_bar": "Stacked Bar Chart",
-  "chart_radar": "Radar Chart"
+  "chart_radar": "Radar Chart",
+  "theme_system": "システム (自動)",
+  "ribbon_tab_draw": "描画",
+  "ribbon_tab_page_layout": "ページレイアウト",
+  "ribbon_tab_review": "校閲",
+  "ribbon_tab_automate": "自動化",
+  "ribbon_share": "共有",
+  "view_mode_normal": "標準ビュー",
+  "view_mode_page_layout": "ページレイアウト",
+  "view_mode_page_break": "改ページプレビュー",
+  "sheet_prev": "前のシート",
+  "sheet_next": "次のシート",
+  "sheet_list": "すべてのシート"
 }

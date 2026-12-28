@@ -206,15 +206,137 @@ def line_icon(name: str, color_hex: str, size: int = 20) -> QIcon:
         p.drawLine(QPointF(s * 0.28, s * 0.72), QPointF(s * 0.18, s * 0.80))
         p.drawLine(QPointF(s * 0.72, s * 0.72), QPointF(s * 0.82, s * 0.80))
     elif name == "theme":
-        p.drawEllipse(QPointF(s * 0.50, s * 0.50), s * 0.22, s * 0.22)
-        for i in range(8):
-            import math
-
-            ang = i * math.pi / 4.0
-            p.drawLine(
-                QPointF(s * 0.50 + math.cos(ang) * s * 0.30, s * 0.50 + math.sin(ang) * s * 0.30),
-                QPointF(s * 0.50 + math.cos(ang) * s * 0.40, s * 0.50 + math.sin(ang) * s * 0.40),
-            )
+        p.drawEllipse(QPointF(s * 0.50, s * 0.50), s * 0.30, s * 0.30)
+        p.setBrush(QColor(color_hex))
+        p.drawPie(QRectF(s * 0.20, s * 0.20, s * 0.60, s * 0.60), 90 * 16, 180 * 16)
+    elif name == "home":
+        path = QPainterPath()
+        path.moveTo(s * 0.16, s * 0.50)
+        path.lineTo(s * 0.50, s * 0.18)
+        path.lineTo(s * 0.84, s * 0.50)
+        p.drawPath(path)
+        p.drawRect(QRectF(s * 0.26, s * 0.48, s * 0.48, s * 0.34))
+    elif name == "share":
+        p.drawRoundedRect(QRectF(s * 0.18, s * 0.36, s * 0.64, s * 0.46), s * 0.06, s * 0.06)
+        p.drawLine(QPointF(s * 0.50, s * 0.56), QPointF(s * 0.50, s * 0.16))
+        p.drawLine(QPointF(s * 0.50, s * 0.16), QPointF(s * 0.36, s * 0.30))
+        p.drawLine(QPointF(s * 0.50, s * 0.16), QPointF(s * 0.64, s * 0.30))
+    elif name == "more_horiz":
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(color_hex))
+        r = max(1.2, s * 0.075)
+        for x in (s * 0.24, s * 0.50, s * 0.76):
+            p.drawEllipse(QPointF(x, s * 0.50), r, r)
+    elif name == "chevron_left":
+        p.drawPolyline([QPointF(s * 0.62, s * 0.24), QPointF(s * 0.34, s * 0.50), QPointF(s * 0.62, s * 0.76)])
+    elif name == "chevron_right":
+        p.drawPolyline([QPointF(s * 0.38, s * 0.24), QPointF(s * 0.66, s * 0.50), QPointF(s * 0.38, s * 0.76)])
+    elif name == "sheet_list":
+        for y in (s * 0.26, s * 0.50, s * 0.74):
+            p.drawLine(QPointF(s * 0.22, y), QPointF(s * 0.80, y))
+    elif name == "view_normal":
+        p.drawRect(QRectF(s * 0.16, s * 0.20, s * 0.68, s * 0.60))
+        p.drawLine(QPointF(s * 0.16, s * 0.40), QPointF(s * 0.84, s * 0.40))
+        p.drawLine(QPointF(s * 0.16, s * 0.60), QPointF(s * 0.84, s * 0.60))
+        p.drawLine(QPointF(s * 0.44, s * 0.20), QPointF(s * 0.44, s * 0.80))
+    elif name == "view_page_layout":
+        p.drawRect(QRectF(s * 0.22, s * 0.16, s * 0.56, s * 0.68))
+        p.drawLine(QPointF(s * 0.22, s * 0.32), QPointF(s * 0.78, s * 0.32))
+        p.drawLine(QPointF(s * 0.34, s * 0.48), QPointF(s * 0.66, s * 0.48))
+        p.drawLine(QPointF(s * 0.34, s * 0.64), QPointF(s * 0.66, s * 0.64))
+    elif name == "view_page_break":
+        p.drawRect(QRectF(s * 0.18, s * 0.18, s * 0.64, s * 0.64))
+        dash_pen = _pen(color_hex, max(1.2, s * 0.07))
+        dash_pen.setStyle(Qt.PenStyle.DashLine)
+        p.setPen(dash_pen)
+        p.drawLine(QPointF(s * 0.50, s * 0.20), QPointF(s * 0.50, s * 0.80))
+        p.drawLine(QPointF(s * 0.20, s * 0.50), QPointF(s * 0.80, s * 0.50))
+    elif name == "pivot":
+        p.drawRect(QRectF(s * 0.16, s * 0.18, s * 0.68, s * 0.64))
+        p.drawLine(QPointF(s * 0.16, s * 0.38), QPointF(s * 0.84, s * 0.38))
+        p.drawLine(QPointF(s * 0.38, s * 0.18), QPointF(s * 0.38, s * 0.82))
+        p.drawArc(QRectF(s * 0.46, s * 0.46, s * 0.28, s * 0.28), 0, 270 * 16)
+    elif name == "table":
+        p.drawRect(QRectF(s * 0.16, s * 0.18, s * 0.68, s * 0.64))
+        p.drawLine(QPointF(s * 0.16, s * 0.38), QPointF(s * 0.84, s * 0.38))
+        p.drawLine(QPointF(s * 0.16, s * 0.60), QPointF(s * 0.84, s * 0.60))
+        p.drawLine(QPointF(s * 0.50, s * 0.38), QPointF(s * 0.50, s * 0.82))
+    elif name == "sparkline":
+        p.drawPolyline([
+            QPointF(s * 0.14, s * 0.72),
+            QPointF(s * 0.34, s * 0.42),
+            QPointF(s * 0.54, s * 0.60),
+            QPointF(s * 0.74, s * 0.26),
+            QPointF(s * 0.86, s * 0.38),
+        ])
+    elif name == "chart_line":
+        p.drawLine(QPointF(s * 0.16, s * 0.82), QPointF(s * 0.84, s * 0.82))
+        p.drawLine(QPointF(s * 0.16, s * 0.18), QPointF(s * 0.16, s * 0.82))
+        p.drawPolyline([
+            QPointF(s * 0.22, s * 0.66),
+            QPointF(s * 0.44, s * 0.36),
+            QPointF(s * 0.64, s * 0.54),
+            QPointF(s * 0.82, s * 0.24),
+        ])
+    elif name == "chart_pie":
+        p.drawEllipse(QPointF(s * 0.50, s * 0.50), s * 0.32, s * 0.32)
+        p.drawLine(QPointF(s * 0.50, s * 0.50), QPointF(s * 0.50, s * 0.18))
+        p.drawLine(QPointF(s * 0.50, s * 0.50), QPointF(s * 0.78, s * 0.64))
+    elif name == "chart_scatter":
+        p.drawLine(QPointF(s * 0.16, s * 0.82), QPointF(s * 0.84, s * 0.82))
+        p.drawLine(QPointF(s * 0.16, s * 0.18), QPointF(s * 0.16, s * 0.82))
+        p.setBrush(QColor(color_hex))
+        for cx, cy in ((0.30, 0.64), (0.44, 0.44), (0.60, 0.56), (0.74, 0.28)):
+            p.drawEllipse(QPointF(s * cx, s * cy), s * 0.05, s * 0.05)
+    elif name == "cond_fmt":
+        p.drawRect(QRectF(s * 0.16, s * 0.18, s * 0.68, s * 0.64))
+        p.drawLine(QPointF(s * 0.16, s * 0.40), QPointF(s * 0.84, s * 0.40))
+        p.drawLine(QPointF(s * 0.16, s * 0.62), QPointF(s * 0.84, s * 0.62))
+        p.fillRect(QRectF(s * 0.22, s * 0.45, s * 0.40, s * 0.12), QColor(color_hex))
+        p.fillRect(QRectF(s * 0.22, s * 0.67, s * 0.52, s * 0.10), QColor(color_hex))
+    elif name == "sort_filter":
+        p.drawLine(QPointF(s * 0.30, s * 0.20), QPointF(s * 0.30, s * 0.78))
+        p.drawLine(QPointF(s * 0.20, s * 0.66), QPointF(s * 0.30, s * 0.78))
+        p.drawLine(QPointF(s * 0.40, s * 0.66), QPointF(s * 0.30, s * 0.78))
+        path = QPainterPath()
+        path.moveTo(s * 0.50, s * 0.22)
+        path.lineTo(s * 0.84, s * 0.22)
+        path.lineTo(s * 0.70, s * 0.48)
+        path.lineTo(s * 0.70, s * 0.78)
+        path.lineTo(s * 0.62, s * 0.72)
+        path.lineTo(s * 0.62, s * 0.48)
+        path.closeSubpath()
+        p.drawPath(path)
+    elif name == "clear_fmt":
+        path = QPainterPath()
+        path.moveTo(s * 0.30, s * 0.76)
+        path.lineTo(s * 0.68, s * 0.76)
+        path.lineTo(s * 0.84, s * 0.48)
+        path.lineTo(s * 0.54, s * 0.22)
+        path.lineTo(s * 0.18, s * 0.58)
+        path.closeSubpath()
+        p.drawPath(path)
+    elif name == "autosum":
+        path = QPainterPath()
+        path.moveTo(s * 0.76, s * 0.20)
+        path.lineTo(s * 0.26, s * 0.20)
+        path.lineTo(s * 0.56, s * 0.50)
+        path.lineTo(s * 0.26, s * 0.80)
+        path.lineTo(s * 0.76, s * 0.80)
+        p.drawPath(path)
+    elif name == "borders":
+        p.drawRect(QRectF(s * 0.18, s * 0.18, s * 0.64, s * 0.64))
+        p.drawLine(QPointF(s * 0.50, s * 0.18), QPointF(s * 0.50, s * 0.82))
+        p.drawLine(QPointF(s * 0.18, s * 0.50), QPointF(s * 0.82, s * 0.50))
+    elif name == "close_x":
+        p.drawLine(QPointF(s * 0.26, s * 0.26), QPointF(s * 0.74, s * 0.74))
+        p.drawLine(QPointF(s * 0.74, s * 0.26), QPointF(s * 0.26, s * 0.74))
+    elif name == "check_ok":
+        p.drawPolyline([
+            QPointF(s * 0.20, s * 0.52),
+            QPointF(s * 0.42, s * 0.74),
+            QPointF(s * 0.80, s * 0.28),
+        ])
     else:
         p.drawRoundedRect(QRectF(s * 0.22, s * 0.22, s * 0.56, s * 0.56), s * 0.08, s * 0.08)
 

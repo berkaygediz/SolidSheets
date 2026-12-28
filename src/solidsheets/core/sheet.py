@@ -44,8 +44,41 @@ class Sheet:
         self._formula_keys: set[int] = set()
         self.col_widths: dict[int, int] = {}
         self.row_heights: dict[int, int] = {}
+        self.hidden_rows: set[int] = set()
+        self.hidden_cols: set[int] = set()
+        self.merged_ranges: list[Rect] = []
         self.frozen_rows: int = 0
         self.frozen_cols: int = 0
+
+    def merge_at(self, row: int, col: int) -> Rect | None:
+        """Return the merged range containing `(row, col)`, if any."""
+        for mr in self.merged_ranges:
+            if mr.top <= row <= mr.bottom and mr.left <= col <= mr.right:
+                return mr
+        return None
+
+    def merge_range(self, rect: Rect) -> bool:
+        """Merge all cells inside `rect`, removing any overlapping merges."""
+        norm = rect.normalized()
+        if norm.top == norm.bottom and norm.left == norm.right:
+            return False
+        self.unmerge_range(norm)
+        self.merged_ranges.append(norm)
+        return True
+
+    def unmerge_range(self, rect: Rect) -> bool:
+        """Remove any merged ranges overlapping `rect`."""
+        norm = rect.normalized()
+        before = len(self.merged_ranges)
+        self.merged_ranges = [
+            mr
+            for mr in self.merged_ranges
+            if mr.bottom < norm.top
+            or mr.top > norm.bottom
+            or mr.right < norm.left
+            or mr.left > norm.right
+        ]
+        return len(self.merged_ranges) != before
 
     def ensure_bounds(self, row: int, col: int) -> None:
         """Grow row_count/col_count when coordinates exceed current bounds."""
@@ -400,6 +433,9 @@ class Sheet:
         copy._formula_keys = set(self._formula_keys)
         copy.col_widths = dict(self.col_widths)
         copy.row_heights = dict(self.row_heights)
+        copy.hidden_rows = set(self.hidden_rows)
+        copy.hidden_cols = set(self.hidden_cols)
+        copy.merged_ranges = list(self.merged_ranges)
         copy.frozen_rows = self.frozen_rows
         copy.frozen_cols = self.frozen_cols
         return copy
