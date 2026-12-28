@@ -224,3 +224,97 @@ def test_embedded_chart_roundtrip_backsync_payload(qapp) -> None:
     finally:
         win.document.dirty = False
         win.close()
+
+
+def test_dynamic_arrays_filter_sort_unique_sequence_and_spill() -> None:
+    from solidsheets.core.formula.arrays import spill_array_into_sheet
+
+    sh = Sheet("Dyn")
+    sh.load_rows(
+        [
+            ["Dept", "Score"],
+            ["Eng", "30"],
+            ["Sales", "10"],
+            ["Eng", "20"],
+            ["Ops", "40"],
+        ],
+        clear=True,
+    )
+    doc = Document([sh])
+    eng = FormulaEngine.for_document(doc)
+
+    uniq = eng.evaluate_dynamic_array("=UNIQUE(A2:A5)")
+    assert uniq.rows == (("Eng",), ("Sales",), ("Ops",))
+
+    srtd = eng.evaluate_dynamic_array("=SORT(A2:B5,2,-1)")
+    assert srtd.rows[0] == ("Ops", 40)
+    assert srtd.rows[-1] == ("Sales", 10)
+
+    flt = eng.evaluate_dynamic_array('=FILTER(A2:B5,A2:A5="Eng")')
+    assert flt.rows == (("Eng", 30), ("Eng", 20))
+
+    seq = eng.evaluate_dynamic_array("=SEQUENCE(2,3,10,5)")
+    assert seq.rows == ((10, 15, 20), (25, 30, 35))
+
+    # Spill into empty area succeeds; collision returns #SPILL!
+    assert spill_array_into_sheet(sh, 0, 4, seq) is None
+    assert sh.value_at(0, 4) == 10
+    assert sh.value_at(1, 6) == 35
+    assert spill_array_into_sheet(sh, 0, 3, seq) == "#SPILL!"
+
+
+def test_cell_delegate_renders_visual_rules_and_sparkline(qapp) -> None:
+    from PySide6.QtCore import QRect
+    from PySide6.QtGui import QImage, QPainter
+    from PySide6.QtWidgets import QStyleOptionViewItem
+
+    from solidsheets.model.sheet_model import VISUAL_ROLE, SheetModel
+    from solidsheets.ui.cell_delegate import CellDelegate
+    from solidsheets.ui.cell_visuals import SparklineSpec
+
+    sh = Sheet("Vis")
+    sh.load_rows([["Val"], ["10"], ["50"], ["90"]], clear=True)
+    model = SheetModel(Document([sh]))
+    assert model.apply_visual_rule_to_range(1, 0, 3, 0, "data_bar") == 3
+    model.set_cell_visual(0, 1, SparklineSpec(values=(1.0, 4.0, 2.0, 5.0), kind="line"))
+    assert model.data(model.index(2, 0), VISUAL_ROLE) is not None
+    assert model.data(model.index(0, 1), VISUAL_ROLE) is not None
+
+    delegate = CellDelegate()
+    img = QImage(200, 60, QImage.Format.Format_ARGB32)
+    img.fill(0xFFFFFFFF)
+    painter = QPainter(img)
+    try:
+        opt = QStyleOptionViewItem()
+        opt.rect = QRect(0, 0, 100, 30)
+        delegate.paint(painter, opt, model.index(2, 0))
+        opt.rect = QRect(100, 0, 100, 30)
+        delegate.paint(painter, opt, model.index(0, 1))
+    finally:
+        painter.end()
+    assert not img.isNull()
+
+
+def test_session_insert_pivot_table_and_cf_visuals(qapp) -> None:
+    from solidsheets.ui.main_window import MainWindow
+
+    win = MainWindow()
+    try:
+        sh = win.document.active_sheet
+        sh.load_rows(
+            [
+                ["Region", "Sales"],
+                ["North", "100"],
+                ["South", "250"],
+                ["North", "150"],
+            ],
+            clear=True,
+        )
+        win.sheet_model.apply_visual_rule_to_range(1, 1, 3, 1, "color_scale")
+        pivot_sh = win.session.insert_pivot_table_from_selection(row_field=0, value_field=1, agg="sum")
+        assert pivot_sh is not None
+        assert len(win.document.sheets) == 2
+        assert win.document.active_sheet.name.startswith("Pivot")
+    finally:
+        win.document.dirty = False
+        win.close()

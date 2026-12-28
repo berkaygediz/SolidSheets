@@ -76,6 +76,10 @@ _SPECIAL_FUNCS: frozenset[str] = frozenset(
         "XLOOKUP",
         "SUMPRODUCT",
         "VLOOKUP",
+        "UNIQUE",
+        "SORT",
+        "FILTER",
+        "SEQUENCE",
     }
 )
 
@@ -411,6 +415,10 @@ class FormulaEngine:
             return self._eval_sumproduct(args, sheet_name, cache, deps_acc, v_stack, v_set)
         if name == "VLOOKUP":
             return eval_vlookup(self, args, sheet_name, cache, deps_acc, v_stack, v_set)
+        if name in ("UNIQUE", "SORT", "FILTER", "SEQUENCE"):
+            return self._eval_dynamic_array_func(
+                name, args, sheet_name, cache, deps_acc, v_stack, v_set
+            ).top_left
         raise FormulaError(ERROR_NAME)
 
     def _update_deps(self, cell: CoordKey, new_deps: set[CoordKey]) -> None:
@@ -949,6 +957,123 @@ class FormulaEngine:
             raise FormulaError("#N/A")
         res = grid[row_idx - 1][best_c]
         return 0.0 if res is None else res
+
+    def _eval_dynamic_array_func(
+        self,
+        name: str,
+        args: tuple[ExprNode, ...],
+        sheet_name: str,
+        cache: dict[CoordKey, CellValue] | None,
+        deps_acc: set[CoordKey] | None,
+        v_stack: list[CoordKey],
+        v_set: set[CoordKey],
+    ):
+        from solidsheets.core.formula.arrays import (
+            eval_filter,
+            eval_sequence,
+            eval_sort,
+            eval_unique,
+        )
+
+        if name == "SEQUENCE":
+            if not 1 <= len(args) <= 4:
+                raise FormulaError(ERROR_GENERIC)
+            rows = int(to_number(self._eval_node(args[0], sheet_name, cache, deps_acc, v_stack, v_set)))
+            cols = (
+                int(to_number(self._eval_node(args[1], sheet_name, cache, deps_acc, v_stack, v_set)))
+                if len(args) >= 2
+                else 1
+            )
+            start = (
+                to_number(self._eval_node(args[2], sheet_name, cache, deps_acc, v_stack, v_set))
+                if len(args) >= 3
+                else 1.0
+            )
+            step = (
+                to_number(self._eval_node(args[3], sheet_name, cache, deps_acc, v_stack, v_set))
+                if len(args) >= 4
+                else 1.0
+            )
+            return eval_sequence(rows, cols, start, step)
+
+        if name == "UNIQUE":
+            if not 1 <= len(args) <= 3:
+                raise FormulaError(ERROR_GENERIC)
+            grid = self._range_grid(args[0], sheet_name, cache, deps_acc, v_stack, v_set)
+            by_col = (
+                to_bool(self._eval_node(args[1], sheet_name, cache, deps_acc, v_stack, v_set))
+                if len(args) >= 2
+                else False
+            )
+            exactly_once = (
+                to_bool(self._eval_node(args[2], sheet_name, cache, deps_acc, v_stack, v_set))
+                if len(args) >= 3
+                else False
+            )
+            return eval_unique(grid, by_col=by_col, exactly_once=exactly_once)
+
+        if name == "SORT":
+            if not 1 <= len(args) <= 4:
+                raise FormulaError(ERROR_GENERIC)
+            grid = self._range_grid(args[0], sheet_name, cache, deps_acc, v_stack, v_set)
+            sort_index = (
+                int(to_number(self._eval_node(args[1], sheet_name, cache, deps_acc, v_stack, v_set)))
+                if len(args) >= 2
+                else 1
+            )
+            sort_order = (
+                int(to_number(self._eval_node(args[2], sheet_name, cache, deps_acc, v_stack, v_set)))
+                if len(args) >= 3
+                else 1
+            )
+            by_col = (
+                to_bool(self._eval_node(args[3], sheet_name, cache, deps_acc, v_stack, v_set))
+                if len(args) >= 4
+                else False
+            )
+            return eval_sort(grid, sort_index=sort_index, sort_order=sort_order, by_col=by_col)
+
+        # FILTER(array, include, [if_empty])
+        if not 2 <= len(args) <= 3:
+            raise FormulaError(ERROR_GENERIC)
+        grid = self._range_grid(args[0], sheet_name, cache, deps_acc, v_stack, v_set)
+        inc_node = args[1]
+        include: list[bool] = []
+        if isinstance(inc_node, BinaryOpNode) and inc_node.op in ("=", "==", "<>", "<", "<=", ">", ">="):
+            left_grid = (
+                self._range_grid(inc_node.left, sheet_name, cache, deps_acc, v_stack, v_set)
+                if isinstance(inc_node.left, RangeRefNode)
+                else [[self._eval_node(inc_node.left, sheet_name, cache, deps_acc, v_stack, v_set)]]
+                * len(grid)
+            )
+            right_grid = (
+                self._range_grid(inc_node.right, sheet_name, cache, deps_acc, v_stack, v_set)
+                if isinstance(inc_node.right, RangeRefNode)
+                else [[self._eval_node(inc_node.right, sheet_name, cache, deps_acc, v_stack, v_set)]]
+                * len(grid)
+            )
+            for lrow, rrow in zip(left_grid, right_grid, strict=False):
+                lv = lrow[0] if lrow else None
+                rv = rrow[0] if rrow else None
+                include.append(eval_compare(inc_node.op, lv, rv))
+        else:
+            inc_grid = self._range_grid(inc_node, sheet_name, cache, deps_acc, v_stack, v_set)
+            include = [to_bool(r[0] if r else False) for r in inc_grid]
+        if_empty = (
+            self._eval_node(args[2], sheet_name, cache, deps_acc, v_stack, v_set)
+            if len(args) == 3
+            else None
+        )
+        return eval_filter(grid, include, if_empty=if_empty)
+
+    def evaluate_dynamic_array(self, expr: str, sheet_name: str | None = None):
+        """Evaluate a dynamic array formula (`UNIQUE`, `SORT`, `FILTER`, `SEQUENCE`) into an `ArrayResult`."""
+        body = expr[1:] if expr.startswith("=") else expr
+        ast = parse_formula(body)
+        if not isinstance(ast, FuncCallNode) or ast.name not in ("UNIQUE", "SORT", "FILTER", "SEQUENCE"):
+            raise FormulaError(ERROR_GENERIC)
+        sname = sheet_name or (self._document.active_sheet.name if self._document is not None else "")
+        return self._eval_dynamic_array_func(ast.name, ast.args, sname, {}, None, [], set())
 
     def format_result(self, val: CellValue) -> str:
         if val is None:

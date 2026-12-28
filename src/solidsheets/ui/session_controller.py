@@ -563,3 +563,53 @@ class SessionController:
                 rows=rect.row_count, cols=rect.col_count, count=count, sum=f"{total:g}", avg=f"{avg:.4g}"
             )
         return t("status_selection_dims").format(rows=rect.row_count, cols=rect.col_count)
+
+    def apply_conditional_format_to_selection(self, kind: str) -> int:
+        """Apply a `data_bar`, `color_scale`, or `icon_set` visual rule to the current selection."""
+        win = self._win
+        rect = win.grid.selected_rect()
+        if rect is None:
+            return 0
+        norm = rect.normalized()
+        return win.sheet_model.apply_visual_rule_to_range(
+            norm.top, norm.left, norm.bottom, norm.right, kind
+        )
+
+    def insert_pivot_table_from_selection(
+        self,
+        *,
+        row_field: int = 0,
+        value_field: int = -1,
+        agg: str = "sum",
+    ) -> object | None:
+        """Build a PivotTable from the active sheet's selected/used table and append a summary sheet."""
+        from solidsheets.core.pivot import PivotSpec, build_pivot_table, pivot_to_sheet
+
+        win = self._win
+        src = win.document.active_sheet
+        used_r, used_c = src.used_bounds()
+        if used_r < 2 or used_c < 2:
+            return None
+        vcol = value_field if value_field >= 0 else (used_c - 1)
+        headers = [
+            str(src.value_at(0, c) if src.value_at(0, c) is not None else src.raw_at(0, c) or f"Col {c + 1}")
+            for c in range(used_c)
+        ]
+        spec = PivotSpec(
+            row_fields=(headers[row_field],),
+            col_fields=(),
+            value_field=headers[vcol],
+            agg=agg,  # type: ignore[arg-type]
+        )
+        result = build_pivot_table(src, Rect(0, 0, used_r - 1, used_c - 1), spec)
+        base = "Pivot"
+        name = base
+        idx = 2
+        existing = {s.name for s in win.document.sheets}
+        while name in existing:
+            name = f"{base} {idx}"
+            idx += 1
+        pivot_sheet = pivot_to_sheet(result, name=name)
+        win.document.sheets.append(pivot_sheet)
+        self.select_sheet(len(win.document.sheets) - 1)
+        return pivot_sheet

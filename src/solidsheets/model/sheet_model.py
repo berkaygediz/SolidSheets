@@ -17,6 +17,7 @@ RAW_ROLE = Qt.ItemDataRole.UserRole + 1
 CELL_FORMAT_ROLE = Qt.ItemDataRole.UserRole + 2
 ERROR_ROLE = Qt.ItemDataRole.UserRole + 3
 SEARCH_MATCH_ROLE = Qt.ItemDataRole.UserRole + 4
+VISUAL_ROLE = Qt.ItemDataRole.UserRole + 5
 
 _DISPLAY_CACHE_MAX = 8192
 
@@ -45,6 +46,7 @@ class SheetModel(QAbstractTableModel):
         self._display_cache: dict[tuple[int, int], str] = {}
         self._font_cache: dict[tuple[bool, bool, bool], QFont] = {}
         self._color_cache: dict[str, QColor] = {}
+        self._cell_visuals: dict[tuple[int, int], object] = {}
         self._rebuild_token_colors()
 
     def _rebuild_token_colors(self) -> None:
@@ -72,6 +74,67 @@ class SheetModel(QAbstractTableModel):
 
     def clear_view_cache(self) -> None:
         self._display_cache.clear()
+
+    def set_cell_visual(self, row: int, col: int, visual: object | None) -> None:
+        """Attach or clear a cell_visuals rule/sparkline for `(row, col)`."""
+        if visual is None:
+            self._cell_visuals.pop((row, col), None)
+        else:
+            self._cell_visuals[(row, col)] = visual
+        idx = self.index(row, col)
+        self.dataChanged.emit(idx, idx)
+
+    def clear_cell_visuals(self) -> None:
+        """Remove all conditional formatting visuals and sparklines from the active view."""
+        if not self._cell_visuals:
+            return
+        self._cell_visuals.clear()
+        if self.rowCount() > 0 and self.columnCount() > 0:
+            self.dataChanged.emit(
+                self.index(0, 0),
+                self.index(self.rowCount() - 1, self.columnCount() - 1),
+            )
+
+    def apply_visual_rule_to_range(
+        self,
+        top: int,
+        left: int,
+        bottom: int,
+        right: int,
+        kind: str,
+    ) -> int:
+        """Compute min/max over numeric cells in a range and attach a DataBar/ColorScale/IconSet."""
+        from solidsheets.ui.cell_visuals import ColorScaleRule, DataBarRule, IconSetRule
+
+        nums: list[float] = []
+        coords: list[tuple[int, int]] = []
+        sh = self.sheet
+        for r in range(min(top, bottom), max(top, bottom) + 1):
+            for c in range(min(left, right), max(left, right) + 1):
+                v = sh.value_at(r, c)
+                if isinstance(v, (int, float)) and not isinstance(v, bool):
+                    nums.append(float(v))
+                    coords.append((r, c))
+        if not nums:
+            return 0
+        lo, hi = min(nums), max(nums)
+        rule: object
+        if kind == "data_bar":
+            rule = DataBarRule(min_val=lo, max_val=hi)
+        elif kind == "color_scale":
+            rule = ColorScaleRule(min_val=lo, max_val=hi)
+        elif kind == "icon_set":
+            span = hi - lo
+            rule = IconSetRule(low_threshold=lo + span / 3.0, high_threshold=lo + 2.0 * span / 3.0)
+        else:
+            return 0
+        for rc in coords:
+            self._cell_visuals[rc] = rule
+        self.dataChanged.emit(
+            self.index(min(top, bottom), min(left, right)),
+            self.index(max(top, bottom), max(left, right)),
+        )
+        return len(coords)
 
     def set_decimal_mode(self, mode: str) -> None:
         self._decimal_mode = mode
@@ -203,6 +266,16 @@ class SheetModel(QAbstractTableModel):
             return None
         row, col = index.row(), index.column()
         sheet = self.sheet
+
+        if role == VISUAL_ROLE:
+            if not self._cell_visuals:
+                return None
+            vis = self._cell_visuals.get((row, col))
+            if vis is None:
+                return None
+            val = sheet.value_at(row, col)
+            num = float(val) if isinstance(val, (int, float)) and not isinstance(val, bool) else None
+            return (vis, num)
 
         if role == SEARCH_MATCH_ROLE:
             if (row, col) == self._current_match:

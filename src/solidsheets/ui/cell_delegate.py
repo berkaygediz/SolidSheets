@@ -2,11 +2,21 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QModelIndex, Qt
+from PySide6.QtCore import QModelIndex, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QPainter, QPen
 from PySide6.QtWidgets import QStyle, QStyledItemDelegate, QStyleOptionViewItem
 
-from solidsheets.model.sheet_model import ERROR_ROLE, SEARCH_MATCH_ROLE
+from solidsheets.model.sheet_model import ERROR_ROLE, SEARCH_MATCH_ROLE, VISUAL_ROLE
+from solidsheets.ui.cell_visuals import (
+    ColorScaleRule,
+    DataBarRule,
+    IconSetRule,
+    SparklineSpec,
+    paint_color_scale,
+    paint_data_bar,
+    paint_icon_set,
+    paint_sparkline,
+)
 from solidsheets.ui.theme import LIGHT, ThemeTokens
 
 
@@ -51,6 +61,21 @@ class CellDelegate(QStyledItemDelegate):
             elif match_state == 1:
                 painter.fillRect(option.rect, self._match_bg)
 
+        visual_payload = index.data(VISUAL_ROLE)
+        left_pad = 5
+        if isinstance(visual_payload, tuple) and len(visual_payload) == 2:
+            vis, num = visual_payload
+            rectf = QRectF(option.rect)
+            if isinstance(vis, ColorScaleRule) and num is not None:
+                paint_color_scale(painter, rectf, num, vis)
+            elif isinstance(vis, DataBarRule) and num is not None:
+                paint_data_bar(painter, rectf, num, vis)
+            elif isinstance(vis, IconSetRule) and num is not None:
+                paint_icon_set(painter, rectf, num, vis)
+                left_pad = 20
+            elif isinstance(vis, SparklineSpec):
+                paint_sparkline(painter, rectf, vis)
+
         text = index.data(Qt.ItemDataRole.DisplayRole)
         if text:
             painter.save()
@@ -68,7 +93,7 @@ class CellDelegate(QStyledItemDelegate):
                 painter.setFont(option.font)
             align = index.data(Qt.ItemDataRole.TextAlignmentRole)
             flags = (int(align) if align is not None else int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)) | Qt.TextFlag.TextSingleLine
-            painter.drawText(option.rect.adjusted(5, 0, -5, 0), flags, str(text))
+            painter.drawText(option.rect.adjusted(left_pad, 0, -5, 0), flags, str(text))
             painter.restore()
 
         if is_selected:
