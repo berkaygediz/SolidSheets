@@ -2,17 +2,21 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Literal
+import math
+from typing import Literal
 
-try:
-    import numpy as np
-except ImportError:
-    np = None  # type: ignore[assignment]
-
-if TYPE_CHECKING:
-    import numpy as _np
-
-ChartKind = Literal["line", "point", "bar", "pie", "histogram", "regression"]
+ChartKind = Literal[
+    "line",
+    "point",
+    "bar",
+    "pie",
+    "histogram",
+    "regression",
+    "area",
+    "doughnut",
+    "stacked_bar",
+    "radar",
+]
 SortOrder = Literal["none", "asc", "desc"]
 
 KIND_TITLES: dict[ChartKind, str] = {
@@ -22,6 +26,10 @@ KIND_TITLES: dict[ChartKind, str] = {
     "pie": "Pie Chart",
     "histogram": "Histogram",
     "regression": "Linear Regression",
+    "area": "Area Chart",
+    "doughnut": "Doughnut Chart",
+    "stacked_bar": "Stacked Bar Chart",
+    "radar": "Radar Chart",
 }
 
 KIND_LOCALE_KEYS: dict[ChartKind, str] = {
@@ -31,30 +39,40 @@ KIND_LOCALE_KEYS: dict[ChartKind, str] = {
     "pie": "chart_pie",
     "histogram": "chart_histogram",
     "regression": "chart_regression",
+    "area": "chart_area",
+    "doughnut": "chart_doughnut",
+    "stacked_bar": "chart_stacked_bar",
+    "radar": "chart_radar",
 }
 
 
-def numeric_series(values: list[float]) -> _np.ndarray:
+def numeric_series(values: list[float]) -> list[float]:
     """Drop non-finite entries while preserving order."""
-    if np is None:
-        raise RuntimeError("NumPy is required for chart series")
-    array = np.asarray(values, dtype=float)
-    return array[np.isfinite(array)]
+    out: list[float] = []
+    for v in values:
+        f = float(v)
+        if math.isfinite(f):
+            out.append(f)
+    return out
 
 
 def regression(x_values: list[float], y_values: list[float]) -> tuple[float, float, float]:
     """Least squares linear fit. Returns `(slope, intercept, r_squared)`."""
-    if np is None:
-        raise RuntimeError("NumPy is required for regression")
-    x = np.asarray(x_values, dtype=float)
-    y = np.asarray(y_values, dtype=float)
-    mask = np.isfinite(x) & np.isfinite(y)
-    x, y = x[mask], y[mask]
-    if x.size < 2:
+    pairs = [
+        (float(x), float(y))
+        for x, y in zip(x_values, y_values, strict=False)
+        if math.isfinite(float(x)) and math.isfinite(float(y))
+    ]
+    n = len(pairs)
+    if n < 2:
         raise ValueError("Need at least two data points")
-    slope, intercept = np.polyfit(x, y, 1)
-    predicted = slope * x + intercept
-    ss_res = float(np.sum((y - predicted) ** 2))
-    ss_tot = float(np.sum((y - np.mean(y)) ** 2))
-    r_squared = 1.0 - ss_res / ss_tot if ss_tot else 1.0
-    return float(slope), float(intercept), r_squared
+    mx = sum(x for x, _ in pairs) / n
+    my = sum(y for _, y in pairs) / n
+    sxx = sum((x - mx) ** 2 for x, _ in pairs)
+    sxy = sum((x - mx) * (y - my) for x, y in pairs)
+    slope = sxy / sxx if sxx > 0.0 else 0.0
+    intercept = my - slope * mx
+    ss_res = sum((y - (slope * x + intercept)) ** 2 for x, y in pairs)
+    ss_tot = sum((y - my) ** 2 for _, y in pairs)
+    r_squared = 1.0 - (ss_res / ss_tot) if ss_tot > 0.0 else 1.0
+    return float(slope), float(intercept), float(r_squared)

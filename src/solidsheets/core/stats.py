@@ -7,11 +7,6 @@ import statistics
 from collections import Counter
 from dataclasses import dataclass
 
-try:
-    import numpy as np
-except ImportError:
-    np = None  # type: ignore[assignment]
-
 from solidsheets.core.selection import Rect, col_to_letters
 from solidsheets.core.sheet import Sheet
 
@@ -115,26 +110,19 @@ def describe_selection(
                 missing += 1
         if not nums:
             continue
-        if np is not None:
-            arr = np.asarray(nums, dtype=float)
-            n = arr.size
-            mean = float(np.mean(arr))
-            median = float(np.median(arr))
-            var = float(np.var(arr, ddof=1)) if n > 1 else 0.0
-            std = math.sqrt(var)
-            q1, q3 = (float(x) for x in np.percentile(arr, [25.0, 75.0]))
-            skew = float(np.mean(((arr - mean) / std) ** 3)) if n > 2 and std > 0.0 else None
-            mn, mx = float(np.min(arr)), float(np.max(arr))
-        else:
-            s_vals = sorted(nums)
-            n = len(s_vals)
-            mean = sum(s_vals) / n
-            median = float(statistics.median(s_vals))
-            var = float(statistics.variance(s_vals)) if n > 1 else 0.0
-            std = math.sqrt(var)
-            q1, q3 = _percentile(s_vals, 25.0), _percentile(s_vals, 75.0)
-            skew = (sum(((x - mean) / std) ** 3 for x in s_vals) / n) if n > 2 and std > 0.0 else None
-            mn, mx = s_vals[0], s_vals[-1]
+        s_vals = sorted(nums)
+        n = len(s_vals)
+        mean = sum(s_vals) / n
+        median = float(statistics.median(s_vals))
+        var = float(statistics.variance(s_vals)) if n > 1 else 0.0
+        std = math.sqrt(var)
+        q1, q3 = _percentile(s_vals, 25.0), _percentile(s_vals, 75.0)
+        skew = (
+            (sum(((x - mean) / std) ** 3 for x in s_vals) / n)
+            if n > 2 and std > 0.0
+            else None
+        )
+        mn, mx = s_vals[0], s_vals[-1]
         results.append(
             ColumnStats(
                 name=_col_header(sheet, norm, col, offset == 1),
@@ -214,19 +202,12 @@ def correlation_matrix(
                     ys.append(b)
             corr: float | None = None
             if len(xs) >= 2:
-                if np is not None:
-                    xa = np.asarray(xs, dtype=float)
-                    ya = np.asarray(ys, dtype=float)
-                    sx, sy = float(np.std(xa)), float(np.std(ya))
-                    if sx > 0.0 and sy > 0.0:
-                        corr = float(np.corrcoef(xa, ya)[0, 1])
-                else:
-                    mx, my = sum(xs) / len(xs), sum(ys) / len(ys)
-                    dx = [x - mx for x in xs]
-                    dy = [y - my for y in ys]
-                    denom = math.sqrt(sum(a * a for a in dx) * sum(b * b for b in dy))
-                    if denom > 0.0:
-                        corr = sum(a * b for a, b in zip(dx, dy, strict=True)) / denom
+                mx, my = sum(xs) / len(xs), sum(ys) / len(ys)
+                dx = [x - mx for x in xs]
+                dy = [y - my for y in ys]
+                denom = math.sqrt(sum(a * a for a in dx) * sum(b * b for b in dy))
+                if denom > 0.0:
+                    corr = sum(a * b for a, b in zip(dx, dy, strict=True)) / denom
             matrix[i][j] = corr
             matrix[j][i] = corr
     return names, matrix

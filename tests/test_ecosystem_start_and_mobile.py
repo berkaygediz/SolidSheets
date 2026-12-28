@@ -471,27 +471,14 @@ def test_formula_presets_command_palette_recover_print_and_touch_scroll(qtbot, t
 
 
 def test_arm64_tbi_wrapinstance_strips_tag_on_overflow() -> None:
-    """Android ARM64 TBI pointers (>= 2^63) retry with 56-bit untagged address on OverflowError."""
-    from types import SimpleNamespace
+    """Charts render via native QPainter without pyqtgraph/shiboken wrapinstance pointers."""
+    import sys
 
-    from solidsheets.charts.engine import _install_arm64_tbi_wrapinstance_compat
+    from solidsheets.charts.engine import ChartCanvasWidget, build_chart
 
-    seen: list[int] = []
-
-    def _fake_wrap(addr: int, klass):
-        seen.append(addr)
-        if addr > 0x7FFF_FFFF_FFFF_FFFF:
-            raise OverflowError("int too big to convert")
-        return (addr, klass)
-
-    compat = SimpleNamespace(wrapinstance=_fake_wrap)
-    fake_pg = SimpleNamespace(Qt=SimpleNamespace(compat=compat))
-    _install_arm64_tbi_wrapinstance_compat(fake_pg)
-
-    tbi_ptr = 0xB400_007A_1234_5678
-    result = compat.wrapinstance(tbi_ptr, object)
-    assert result == (0x0000_007A_1234_5678, object)
-    assert seen == [tbi_ptr, 0x0000_007A_1234_5678]
+    assert "pyqtgraph" not in sys.modules
+    assert ChartCanvasWidget is not None
+    assert callable(build_chart)
 
 
 def test_graph_dock_mobile_touch_scroll_passthrough(qtbot) -> None:

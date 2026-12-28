@@ -8,13 +8,15 @@ import threading
 from solidsheets.core.document import Document
 from solidsheets.io.csv_io import CsvOptions, ProgressCallback, read_csv, write_csv
 from solidsheets.io.export_formats import write_json, write_markdown
+from solidsheets.io.ods_io import read_ods, write_ods
 from solidsheets.io.ssfs_io import read_ssfs, write_ssfs
 from solidsheets.io.xls_io import read_xls
 from solidsheets.io.xlsx_io import read_xlsx, write_xlsx
 
 FILE_FILTERS = (
-    "All supported (*.ssfs *.ssfs64 *.csv *.xlsx *.xls *.xsrc);;"
-    "SolidSheets (*.ssfs *.ssfs64);;CSV (*.csv);;Excel (*.xlsx *.xls);;All files (*)"
+    "All supported (*.ssfs *.ssfs64 *.csv *.xlsx *.xls *.ods *.xsrc);;"
+    "SolidSheets (*.ssfs *.ssfs64);;CSV (*.csv);;"
+    "Spreadsheet (*.xlsx *.xls *.ods);;All files (*)"
 )
 
 
@@ -40,6 +42,8 @@ def read_document(
         return read_xlsx(path, cancel_event=cancel_event, progress_cb=progress_cb)
     if ext == ".xls":
         return read_xls(path, cancel_event=cancel_event, progress_cb=progress_cb)
+    if ext in (".ods", ".ots", ".fods"):
+        return read_ods(path, cancel_event=cancel_event, progress_cb=progress_cb)
     if ext == ".ssfs":
         return read_ssfs(
             path, decrypt=False, cancel_event=cancel_event, progress_cb=progress_cb
@@ -75,6 +79,8 @@ def write_document(
         )
     elif ext == ".xls":
         raise ValueError("Writing legacy .xls is not supported; save as .xlsx")
+    elif ext in (".ods", ".ots"):
+        write_ods(path, doc, cancel_event=cancel_event, progress_cb=progress_cb)
     elif ext == ".ssfs":
         write_ssfs(path, doc, encrypt=False, cancel_event=cancel_event, progress_cb=progress_cb)
     elif ext == ".ssfs64":

@@ -4,27 +4,21 @@ from __future__ import annotations
 
 import datetime
 from pathlib import Path
-from types import SimpleNamespace
 
 from solidsheets.core.cell import cell_from_raw
 from solidsheets.core.commands import SortRows
 from solidsheets.core.document import Document
 from solidsheets.core.sheet import Sheet
-from solidsheets.io.xls_io import _format_xls_cell
+from solidsheets.io.xls_io import _format_biff8_val
 from solidsheets.io.xlsx_fast import write_xlsx_fast
 from solidsheets.io.xlsx_io import _format_xlsx_val, _map_number_format, read_xlsx, write_xlsx
 
 
 def test_xls_date_and_integer_formatting() -> None:
-    fake_xlrd = SimpleNamespace(
-        XL_CELL_DATE=3,
-        XL_CELL_BOOLEAN=4,
-        xldate_as_datetime=lambda v, dm: datetime.datetime(2025, 1, 15, 0, 0, 0),
-    )
-    assert _format_xls_cell(fake_xlrd, 3, 45672.0, 0) == "2025-01-15"
-    assert _format_xls_cell(fake_xlrd, 2, 42.0, 0) == "42"
-    assert _format_xls_cell(fake_xlrd, 2, 42.75, 0) == "42.75"
-    assert _format_xls_cell(fake_xlrd, 4, 1, 0) == "TRUE"
+    assert _format_biff8_val(45672.0, "yyyy-mm-dd", False) == "2025-01-15"
+    assert _format_biff8_val(42.0, None, False) == "42"
+    assert _format_biff8_val(42.75, None, False) == "42.75"
+    assert _format_biff8_val(True, None, False) == "TRUE"
 
 
 def test_xlsx_date_and_number_format_roundtrip(tmp_path: Path) -> None:

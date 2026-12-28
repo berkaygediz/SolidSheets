@@ -1,20 +1,30 @@
-"""Interactive charting package backed by pyqtgraph and numpy."""
+"""Interactive charting package backed by native PySide6 QPainter rendering."""
 
-from solidsheets.charts.engine import ChartResult, build_chart
+from __future__ import annotations
+
+from solidsheets.charts.engine import ChartCanvasWidget, ChartResult, build_chart
 from solidsheets.charts.export import export_chart_png, export_chart_svg
-from solidsheets.charts.extractor import ExtractedChartData, extract_chart_data
-from solidsheets.charts.kinds import KIND_LOCALE_KEYS, KIND_TITLES, ChartKind, SortOrder, regression
+from solidsheets.charts.extractor import extract_chart_data
+from solidsheets.charts.kinds import (
+    KIND_LOCALE_KEYS,
+    KIND_TITLES,
+    ChartKind,
+    SortOrder,
+    numeric_series,
+    regression,
+)
 
 __all__ = [
     "KIND_LOCALE_KEYS",
     "KIND_TITLES",
+    "ChartCanvasWidget",
     "ChartKind",
     "ChartResult",
-    "ExtractedChartData",
     "SortOrder",
     "build_chart",
     "export_chart_png",
     "export_chart_svg",
     "extract_chart_data",
+    "numeric_series",
     "regression",
 ]

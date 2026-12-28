@@ -40,6 +40,45 @@ from solidsheets.core.formula.parser import (
 if TYPE_CHECKING:
     from solidsheets.core.document import Document
 
+_SPECIAL_FUNCS: frozenset[str] = frozenset(
+    {
+        "IF",
+        "IFERROR",
+        "IFNA",
+        "IFS",
+        "SWITCH",
+        "SUMIF",
+        "COUNTIF",
+        "AVERAGEIF",
+        "SUMIFS",
+        "COUNTIFS",
+        "AVERAGEIFS",
+        "MAXIFS",
+        "MINIFS",
+        "PERCENTILE",
+        "PERCENTILE.INC",
+        "QUARTILE",
+        "QUARTILE.INC",
+        "LARGE",
+        "SMALL",
+        "RANK",
+        "RANK.EQ",
+        "CORREL",
+        "SLOPE",
+        "INTERCEPT",
+        "RSQ",
+        "FORECAST",
+        "FORECAST.LINEAR",
+        "COUNTBLANK",
+        "HLOOKUP",
+        "INDEX",
+        "MATCH",
+        "XLOOKUP",
+        "SUMPRODUCT",
+        "VLOOKUP",
+    }
+)
+
 
 class FormulaEngine:
     """Evaluates formulas across single sheets or multi-sheet Documents."""
@@ -264,25 +303,8 @@ class FormulaEngine:
         v_set: set[CoordKey],
     ) -> CellValue:
         name, args = node.name, node.args
-        if name == "IF":
-            if not 2 <= len(args) <= 3:
-                raise FormulaError(ERROR_GENERIC)
-            if to_bool(self._eval_node(args[0], sheet_name, cache, deps_acc, v_stack, v_set)):
-                return self._eval_node(args[1], sheet_name, cache, deps_acc, v_stack, v_set)
-            return (
-                self._eval_node(args[2], sheet_name, cache, deps_acc, v_stack, v_set)
-                if len(args) == 3
-                else False
-            )
-        if name == "IFERROR":
-            if len(args) != 2:
-                raise FormulaError(ERROR_GENERIC)
-            try:
-                return self._eval_node(args[0], sheet_name, cache, deps_acc, v_stack, v_set)
-            except FormulaError:
-                return self._eval_node(args[1], sheet_name, cache, deps_acc, v_stack, v_set)
-        if name == "VLOOKUP":
-            return eval_vlookup(self, args, sheet_name, cache, deps_acc, v_stack, v_set)
+        if name in _SPECIAL_FUNCS:
+            return self._eval_special_func(name, args, sheet_name, cache, deps_acc, v_stack, v_set)
         if name not in FUNCTIONS:
             raise FormulaError(ERROR_NAME)
 
@@ -300,6 +322,96 @@ class FormulaEngine:
             else:
                 flat_values.append(self._eval_node(arg, sheet_name, cache, deps_acc, v_stack, v_set))
         return call_function(name, len(args), flat_values)
+
+    def _eval_special_func(
+        self,
+        name: str,
+        args: tuple[ExprNode, ...],
+        sheet_name: str,
+        cache: dict[CoordKey, CellValue] | None,
+        deps_acc: set[CoordKey] | None,
+        v_stack: list[CoordKey],
+        v_set: set[CoordKey],
+    ) -> CellValue:
+        if name == "IF":
+            if not 2 <= len(args) <= 3:
+                raise FormulaError(ERROR_GENERIC)
+            if to_bool(self._eval_node(args[0], sheet_name, cache, deps_acc, v_stack, v_set)):
+                return self._eval_node(args[1], sheet_name, cache, deps_acc, v_stack, v_set)
+            return (
+                self._eval_node(args[2], sheet_name, cache, deps_acc, v_stack, v_set)
+                if len(args) == 3
+                else False
+            )
+        if name == "IFERROR":
+            if len(args) != 2:
+                raise FormulaError(ERROR_GENERIC)
+            try:
+                return self._eval_node(args[0], sheet_name, cache, deps_acc, v_stack, v_set)
+            except FormulaError:
+                return self._eval_node(args[1], sheet_name, cache, deps_acc, v_stack, v_set)
+        if name == "IFNA":
+            if len(args) != 2:
+                raise FormulaError(ERROR_GENERIC)
+            try:
+                res = self._eval_node(args[0], sheet_name, cache, deps_acc, v_stack, v_set)
+                if res == "#N/A":
+                    return self._eval_node(args[1], sheet_name, cache, deps_acc, v_stack, v_set)
+                return res
+            except FormulaError as exc:
+                if exc.code == "#N/A":
+                    return self._eval_node(args[1], sheet_name, cache, deps_acc, v_stack, v_set)
+                raise
+        if name == "IFS":
+            if len(args) < 2 or len(args) % 2 != 0:
+                raise FormulaError(ERROR_GENERIC)
+            for idx in range(0, len(args), 2):
+                if to_bool(self._eval_node(args[idx], sheet_name, cache, deps_acc, v_stack, v_set)):
+                    return self._eval_node(
+                        args[idx + 1], sheet_name, cache, deps_acc, v_stack, v_set
+                    )
+            raise FormulaError("#N/A")
+        if name == "SWITCH":
+            if len(args) < 3:
+                raise FormulaError(ERROR_GENERIC)
+            target_v = self._eval_node(args[0], sheet_name, cache, deps_acc, v_stack, v_set)
+            i = 1
+            while i + 1 < len(args):
+                cand = self._eval_node(args[i], sheet_name, cache, deps_acc, v_stack, v_set)
+                if eval_compare("=", target_v, cand):
+                    return self._eval_node(args[i + 1], sheet_name, cache, deps_acc, v_stack, v_set)
+                i += 2
+            if len(args) % 2 == 0:
+                return self._eval_node(args[-1], sheet_name, cache, deps_acc, v_stack, v_set)
+            raise FormulaError("#N/A")
+        if name in ("SUMIF", "COUNTIF", "AVERAGEIF"):
+            return self._eval_cond_agg(name, args, sheet_name, cache, deps_acc, v_stack, v_set)
+        if name in ("SUMIFS", "COUNTIFS", "AVERAGEIFS", "MAXIFS", "MINIFS"):
+            return self._eval_cond_aggs(name, args, sheet_name, cache, deps_acc, v_stack, v_set)
+        if name in ("PERCENTILE", "PERCENTILE.INC", "QUARTILE", "QUARTILE.INC", "LARGE", "SMALL"):
+            return self._eval_order_stat(name, args, sheet_name, cache, deps_acc, v_stack, v_set)
+        if name in ("RANK", "RANK.EQ"):
+            return self._eval_rank(args, sheet_name, cache, deps_acc, v_stack, v_set)
+        if name in ("CORREL", "SLOPE", "INTERCEPT", "RSQ", "FORECAST", "FORECAST.LINEAR"):
+            return self._eval_bivariate(name, args, sheet_name, cache, deps_acc, v_stack, v_set)
+        if name == "COUNTBLANK":
+            if len(args) != 1:
+                raise FormulaError(ERROR_GENERIC)
+            grid = self._range_grid(args[0], sheet_name, cache, deps_acc, v_stack, v_set)
+            return sum(1 for row in grid for c in row if c is None or c == "")
+        if name == "HLOOKUP":
+            return self._eval_hlookup(args, sheet_name, cache, deps_acc, v_stack, v_set)
+        if name == "INDEX":
+            return self._eval_index(args, sheet_name, cache, deps_acc, v_stack, v_set)
+        if name == "MATCH":
+            return self._eval_match(args, sheet_name, cache, deps_acc, v_stack, v_set)
+        if name == "XLOOKUP":
+            return self._eval_xlookup(args, sheet_name, cache, deps_acc, v_stack, v_set)
+        if name == "SUMPRODUCT":
+            return self._eval_sumproduct(args, sheet_name, cache, deps_acc, v_stack, v_set)
+        if name == "VLOOKUP":
+            return eval_vlookup(self, args, sheet_name, cache, deps_acc, v_stack, v_set)
+        raise FormulaError(ERROR_NAME)
 
     def _update_deps(self, cell: CoordKey, new_deps: set[CoordKey]) -> None:
         old = self._deps.get(cell)
@@ -379,6 +491,464 @@ class FormulaEngine:
 
     def evaluate_legacy_command(self, command: str, numeric_operands: list[float]) -> float | str:
         return evaluate_legacy_command(command, numeric_operands)
+
+    def _range_grid(
+        self,
+        node: ExprNode,
+        sheet_name: str,
+        cache: dict[CoordKey, CellValue] | None,
+        deps_acc: set[CoordKey] | None,
+        v_stack: list[CoordKey],
+        v_set: set[CoordKey],
+    ) -> list[list[CellValue]]:
+        if not isinstance(node, RangeRefNode):
+            return [[self._eval_node(node, sheet_name, cache, deps_acc, v_stack, v_set)]]
+        target = node.sheet or sheet_name
+        grid: list[list[CellValue]] = []
+        for r in range(node.top, node.bottom + 1):
+            row_vals: list[CellValue] = []
+            for c in range(node.left, node.right + 1):
+                if self._raw_cell(target, r, c).strip():
+                    row_vals.append(
+                        self.evaluate_cell(
+                            r, c, sheet_name=target, _cache=cache,
+                            _deps_acc=deps_acc, _v_stack=v_stack, _v_set=v_set,
+                        )
+                    )
+                else:
+                    row_vals.append(None)
+            grid.append(row_vals)
+        return grid
+
+    @staticmethod
+    def _matches_criteria(val: CellValue, criteria: CellValue) -> bool:
+        if isinstance(criteria, str):
+            s = criteria.strip()
+            for op in ("<>", "<=", ">=", "=", "<", ">"):
+                if s.startswith(op):
+                    rhs_raw = s[len(op) :].strip()
+                    try:
+                        rhs: CellValue = float(rhs_raw)
+                    except ValueError:
+                        rhs = rhs_raw
+                    return eval_compare(op, val, rhs)
+            if "*" in s or "?" in s:
+                import fnmatch
+
+                return fnmatch.fnmatchcase(
+                    ("" if val is None else str(val)).lower(), s.lower()
+                )
+        return eval_compare("=", val, criteria)
+
+    def _eval_cond_agg(
+        self,
+        name: str,
+        args: tuple[ExprNode, ...],
+        sheet_name: str,
+        cache: dict[CoordKey, CellValue] | None,
+        deps_acc: set[CoordKey] | None,
+        v_stack: list[CoordKey],
+        v_set: set[CoordKey],
+    ) -> CellValue:
+        if not 2 <= len(args) <= 3:
+            raise FormulaError(ERROR_GENERIC)
+        crit_grid = self._range_grid(args[0], sheet_name, cache, deps_acc, v_stack, v_set)
+        criteria = self._eval_node(args[1], sheet_name, cache, deps_acc, v_stack, v_set)
+        sum_grid = (
+            self._range_grid(args[2], sheet_name, cache, deps_acc, v_stack, v_set)
+            if len(args) == 3
+            else crit_grid
+        )
+        matched_nums: list[float] = []
+        match_count = 0
+        for r, crow in enumerate(crit_grid):
+            for c, cval in enumerate(crow):
+                if cval is None:
+                    continue
+                if self._matches_criteria(cval, criteria):
+                    match_count += 1
+                    sval = (
+                        sum_grid[r][c]
+                        if r < len(sum_grid) and c < len(sum_grid[r])
+                        else None
+                    )
+                    if isinstance(sval, (int, float)) and not isinstance(sval, bool):
+                        matched_nums.append(float(sval))
+        if name == "COUNTIF":
+            return match_count
+        if name == "SUMIF":
+            return sum(matched_nums)
+        if not matched_nums:
+            raise FormulaError(ERROR_DIV0)
+        return sum(matched_nums) / len(matched_nums)
+
+    def _eval_index(
+        self,
+        args: tuple[ExprNode, ...],
+        sheet_name: str,
+        cache: dict[CoordKey, CellValue] | None,
+        deps_acc: set[CoordKey] | None,
+        v_stack: list[CoordKey],
+        v_set: set[CoordKey],
+    ) -> CellValue:
+        if not 2 <= len(args) <= 3:
+            raise FormulaError(ERROR_GENERIC)
+        grid = self._range_grid(args[0], sheet_name, cache, deps_acc, v_stack, v_set)
+        row_num = int(to_number(self._eval_node(args[1], sheet_name, cache, deps_acc, v_stack, v_set)))
+        col_num = (
+            int(to_number(self._eval_node(args[2], sheet_name, cache, deps_acc, v_stack, v_set)))
+            if len(args) == 3
+            else 1
+        )
+        if row_num < 1 or col_num < 1 or row_num > len(grid) or col_num > len(grid[0]):
+            raise FormulaError(ERROR_REF)
+        val = grid[row_num - 1][col_num - 1]
+        return 0.0 if val is None else val
+
+    def _eval_match(
+        self,
+        args: tuple[ExprNode, ...],
+        sheet_name: str,
+        cache: dict[CoordKey, CellValue] | None,
+        deps_acc: set[CoordKey] | None,
+        v_stack: list[CoordKey],
+        v_set: set[CoordKey],
+    ) -> int:
+        if not 2 <= len(args) <= 3:
+            raise FormulaError(ERROR_GENERIC)
+        needle = self._eval_node(args[0], sheet_name, cache, deps_acc, v_stack, v_set)
+        grid = self._range_grid(args[1], sheet_name, cache, deps_acc, v_stack, v_set)
+        match_type = (
+            int(to_number(self._eval_node(args[2], sheet_name, cache, deps_acc, v_stack, v_set)))
+            if len(args) == 3
+            else 1
+        )
+        flat = [cell for row in grid for cell in row]
+        if match_type == 0:
+            for idx, val in enumerate(flat, start=1):
+                if eval_compare("=", val, needle):
+                    return idx
+            raise FormulaError("#N/A")
+        best = -1
+        for idx, val in enumerate(flat, start=1):
+            if val is None:
+                continue
+            if match_type > 0 and eval_compare("<=", val, needle):
+                best = idx
+            elif match_type < 0 and eval_compare(">=", val, needle):
+                best = idx
+        if best < 0:
+            raise FormulaError("#N/A")
+        return best
+
+    def _eval_xlookup(
+        self,
+        args: tuple[ExprNode, ...],
+        sheet_name: str,
+        cache: dict[CoordKey, CellValue] | None,
+        deps_acc: set[CoordKey] | None,
+        v_stack: list[CoordKey],
+        v_set: set[CoordKey],
+    ) -> CellValue:
+        if not 3 <= len(args) <= 6:
+            raise FormulaError(ERROR_GENERIC)
+        needle = self._eval_node(args[0], sheet_name, cache, deps_acc, v_stack, v_set)
+        lookup_vals = [
+            cell
+            for row in self._range_grid(args[1], sheet_name, cache, deps_acc, v_stack, v_set)
+            for cell in row
+        ]
+        return_vals = [
+            cell
+            for row in self._range_grid(args[2], sheet_name, cache, deps_acc, v_stack, v_set)
+            for cell in row
+        ]
+        for idx, val in enumerate(lookup_vals):
+            if eval_compare("=", val, needle):
+                res = return_vals[idx] if idx < len(return_vals) else None
+                return 0.0 if res is None else res
+        if len(args) >= 4:
+            return self._eval_node(args[3], sheet_name, cache, deps_acc, v_stack, v_set)
+        raise FormulaError("#N/A")
+
+    def _eval_sumproduct(
+        self,
+        args: tuple[ExprNode, ...],
+        sheet_name: str,
+        cache: dict[CoordKey, CellValue] | None,
+        deps_acc: set[CoordKey] | None,
+        v_stack: list[CoordKey],
+        v_set: set[CoordKey],
+    ) -> float:
+        if not args:
+            raise FormulaError(ERROR_GENERIC)
+        arrays = [
+            [
+                float(c) if isinstance(c, (int, float)) and not isinstance(c, bool) else 0.0
+                for row in self._range_grid(a, sheet_name, cache, deps_acc, v_stack, v_set)
+                for c in row
+            ]
+            for a in args
+        ]
+        n = len(arrays[0])
+        if any(len(arr) != n for arr in arrays):
+            raise FormulaError(ERROR_GENERIC)
+        total = 0.0
+        for i in range(n):
+            prod = 1.0
+            for arr in arrays:
+                prod *= arr[i]
+            total += prod
+        return total
+
+    def _eval_cond_aggs(
+        self,
+        name: str,
+        args: tuple[ExprNode, ...],
+        sheet_name: str,
+        cache: dict[CoordKey, CellValue] | None,
+        deps_acc: set[CoordKey] | None,
+        v_stack: list[CoordKey],
+        v_set: set[CoordKey],
+    ) -> CellValue:
+        if name == "COUNTIFS":
+            if len(args) < 2 or len(args) % 2 != 0:
+                raise FormulaError(ERROR_GENERIC)
+            pairs = [
+                (
+                    self._range_grid(args[i], sheet_name, cache, deps_acc, v_stack, v_set),
+                    self._eval_node(args[i + 1], sheet_name, cache, deps_acc, v_stack, v_set),
+                )
+                for i in range(0, len(args), 2)
+            ]
+            g0 = pairs[0][0]
+            count = 0
+            for r in range(len(g0)):
+                for c in range(len(g0[r])):
+                    if all(
+                        r < len(g)
+                        and c < len(g[r])
+                        and g[r][c] is not None
+                        and self._matches_criteria(g[r][c], crit)
+                        for g, crit in pairs
+                    ):
+                        count += 1
+            return count
+
+        if len(args) < 3 or (len(args) - 1) % 2 != 0:
+            raise FormulaError(ERROR_GENERIC)
+        val_grid = self._range_grid(args[0], sheet_name, cache, deps_acc, v_stack, v_set)
+        pairs = [
+            (
+                self._range_grid(args[i], sheet_name, cache, deps_acc, v_stack, v_set),
+                self._eval_node(args[i + 1], sheet_name, cache, deps_acc, v_stack, v_set),
+            )
+            for i in range(1, len(args), 2)
+        ]
+        matched: list[float] = []
+        for r in range(len(val_grid)):
+            for c in range(len(val_grid[r])):
+                if all(
+                    r < len(g)
+                    and c < len(g[r])
+                    and g[r][c] is not None
+                    and self._matches_criteria(g[r][c], crit)
+                    for g, crit in pairs
+                ):
+                    v = val_grid[r][c]
+                    if isinstance(v, (int, float)) and not isinstance(v, bool):
+                        matched.append(float(v))
+        if name == "SUMIFS":
+            return sum(matched)
+        if name == "AVERAGEIFS":
+            if not matched:
+                raise FormulaError(ERROR_DIV0)
+            return sum(matched) / len(matched)
+        if name == "MAXIFS":
+            return max(matched) if matched else 0.0
+        return min(matched) if matched else 0.0
+
+    def _eval_order_stat(
+        self,
+        name: str,
+        args: tuple[ExprNode, ...],
+        sheet_name: str,
+        cache: dict[CoordKey, CellValue] | None,
+        deps_acc: set[CoordKey] | None,
+        v_stack: list[CoordKey],
+        v_set: set[CoordKey],
+    ) -> float:
+        if len(args) != 2:
+            raise FormulaError(ERROR_GENERIC)
+        grid = self._range_grid(args[0], sheet_name, cache, deps_acc, v_stack, v_set)
+        nums = sorted(
+            float(c)
+            for row in grid
+            for c in row
+            if isinstance(c, (int, float)) and not isinstance(c, bool)
+        )
+        if not nums:
+            raise FormulaError("#NUM!")
+        k_val = to_number(self._eval_node(args[1], sheet_name, cache, deps_acc, v_stack, v_set))
+        if name == "LARGE":
+            idx = int(k_val)
+            if not 1 <= idx <= len(nums):
+                raise FormulaError("#NUM!")
+            return nums[-idx]
+        if name == "SMALL":
+            idx = int(k_val)
+            if not 1 <= idx <= len(nums):
+                raise FormulaError("#NUM!")
+            return nums[idx - 1]
+        if name in ("QUARTILE", "QUARTILE.INC"):
+            q = int(k_val)
+            if not 0 <= q <= 4:
+                raise FormulaError("#NUM!")
+            pct = q * 0.25
+        else:
+            if not 0.0 <= k_val <= 1.0:
+                raise FormulaError("#NUM!")
+            pct = k_val
+        pos = (len(nums) - 1) * pct
+        lo = math.floor(pos)
+        hi = min(len(nums) - 1, math.ceil(pos))
+        return nums[lo] + (nums[hi] - nums[lo]) * (pos - lo)
+
+    def _eval_rank(
+        self,
+        args: tuple[ExprNode, ...],
+        sheet_name: str,
+        cache: dict[CoordKey, CellValue] | None,
+        deps_acc: set[CoordKey] | None,
+        v_stack: list[CoordKey],
+        v_set: set[CoordKey],
+    ) -> int:
+        if not 2 <= len(args) <= 3:
+            raise FormulaError(ERROR_GENERIC)
+        val = to_number(self._eval_node(args[0], sheet_name, cache, deps_acc, v_stack, v_set))
+        grid = self._range_grid(args[1], sheet_name, cache, deps_acc, v_stack, v_set)
+        asc = (
+            int(to_number(self._eval_node(args[2], sheet_name, cache, deps_acc, v_stack, v_set)))
+            != 0
+            if len(args) == 3
+            else False
+        )
+        nums = sorted(
+            (
+                float(c)
+                for row in grid
+                for c in row
+                if isinstance(c, (int, float)) and not isinstance(c, bool)
+            ),
+            reverse=not asc,
+        )
+        for idx, n in enumerate(nums, start=1):
+            if abs(n - val) < 1e-12:
+                return idx
+        raise FormulaError("#N/A")
+
+    def _eval_bivariate(
+        self,
+        name: str,
+        args: tuple[ExprNode, ...],
+        sheet_name: str,
+        cache: dict[CoordKey, CellValue] | None,
+        deps_acc: set[CoordKey] | None,
+        v_stack: list[CoordKey],
+        v_set: set[CoordKey],
+    ) -> float:
+        is_forecast = name in ("FORECAST", "FORECAST.LINEAR")
+        if is_forecast:
+            if len(args) != 3:
+                raise FormulaError(ERROR_GENERIC)
+            target_x = to_number(
+                self._eval_node(args[0], sheet_name, cache, deps_acc, v_stack, v_set)
+            )
+            y_arg, x_arg = args[1], args[2]
+        else:
+            if len(args) != 2:
+                raise FormulaError(ERROR_GENERIC)
+            target_x = 0.0
+            y_arg, x_arg = args[0], args[1]
+        ys_raw = [
+            c
+            for row in self._range_grid(y_arg, sheet_name, cache, deps_acc, v_stack, v_set)
+            for c in row
+        ]
+        xs_raw = [
+            c
+            for row in self._range_grid(x_arg, sheet_name, cache, deps_acc, v_stack, v_set)
+            for c in row
+        ]
+        pairs = [
+            (float(x), float(y))
+            for x, y in zip(xs_raw, ys_raw, strict=False)
+            if isinstance(x, (int, float))
+            and not isinstance(x, bool)
+            and isinstance(y, (int, float))
+            and not isinstance(y, bool)
+        ]
+        n = len(pairs)
+        if n < 2:
+            raise FormulaError(ERROR_DIV0)
+        mx = sum(x for x, _ in pairs) / n
+        my = sum(y for _, y in pairs) / n
+        sxx = sum((x - mx) ** 2 for x, _ in pairs)
+        syy = sum((y - my) ** 2 for _, y in pairs)
+        sxy = sum((x - mx) * (y - my) for x, y in pairs)
+        if sxx == 0.0:
+            raise FormulaError(ERROR_DIV0)
+        slope = sxy / sxx
+        intercept = my - slope * mx
+        if is_forecast:
+            return slope * target_x + intercept
+        if name == "SLOPE":
+            return slope
+        if name == "INTERCEPT":
+            return intercept
+        if syy == 0.0:
+            raise FormulaError(ERROR_DIV0)
+        r = sxy / math.sqrt(sxx * syy)
+        return r * r if name == "RSQ" else r
+
+    def _eval_hlookup(
+        self,
+        args: tuple[ExprNode, ...],
+        sheet_name: str,
+        cache: dict[CoordKey, CellValue] | None,
+        deps_acc: set[CoordKey] | None,
+        v_stack: list[CoordKey],
+        v_set: set[CoordKey],
+    ) -> CellValue:
+        if not 3 <= len(args) <= 4:
+            raise FormulaError(ERROR_GENERIC)
+        needle = self._eval_node(args[0], sheet_name, cache, deps_acc, v_stack, v_set)
+        grid = self._range_grid(args[1], sheet_name, cache, deps_acc, v_stack, v_set)
+        row_idx = int(
+            to_number(self._eval_node(args[2], sheet_name, cache, deps_acc, v_stack, v_set))
+        )
+        if row_idx < 1 or row_idx > len(grid):
+            raise FormulaError(ERROR_REF)
+        exact = (
+            not to_bool(self._eval_node(args[3], sheet_name, cache, deps_acc, v_stack, v_set))
+            if len(args) == 4
+            else False
+        )
+        top_row = grid[0]
+        if exact:
+            for c, v in enumerate(top_row):
+                if eval_compare("=", v, needle):
+                    res = grid[row_idx - 1][c]
+                    return 0.0 if res is None else res
+            raise FormulaError("#N/A")
+        best_c = -1
+        for c, v in enumerate(top_row):
+            if v is not None and eval_compare("<=", v, needle):
+                best_c = c
+        if best_c < 0:
+            raise FormulaError("#N/A")
+        res = grid[row_idx - 1][best_c]
+        return 0.0 if res is None else res
 
     def format_result(self, val: CellValue) -> str:
         if val is None:

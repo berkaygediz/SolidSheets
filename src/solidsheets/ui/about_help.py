@@ -47,12 +47,8 @@ _SPECIAL_FUNCTIONS: tuple[tuple[str, int, int | None], ...] = (
 )
 
 _THIRD_PARTY_LIBS: tuple[tuple[str, str, str], ...] = (
-    ("PySide6-Essentials (Qt)", "LGPL-3.0", "UI framework, virtualized tables, print and PDF engine"),
-    ("NumPy", "BSD-3-Clause", "Numeric array decimation, statistics, and linear regression"),
-    ("pyqtgraph", "MIT", "Interactive hardware-accelerated charts"),
-    ("openpyxl", "MIT", "XLSX workbook reading and writing"),
-    ("et_xmlfile", "MIT", "Low-memory XML writer used by openpyxl"),
-    ("xlrd", "BSD-3-Clause", "Legacy XLS workbook import"),
+    ("PySide6-Essentials (Qt)", "LGPL-3.0", "UI framework, QPainter charts, print and PDF engine"),
+    ("unified-libs", "Apache-2.0", "Pure-stdlib XLSX, XLS, ODS, number formatting, and crypto"),
     ("Python runtime", "PSF-2.0", "Embedded interpreter runtime"),
     ("OpenSSL", "Apache-2.0", "Cryptography and TLS runtime in Python"),
     ("libffi", "MIT", "Foreign function runtime for ctypes"),

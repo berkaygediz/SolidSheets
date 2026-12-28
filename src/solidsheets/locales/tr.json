@@ -387,7 +387,7 @@
   "settings_touch_mode": "Büyük dokunmatik kontroller",
   "settings_touch_mode_hint": "Dokunmatik boyutlu satırlar, sekmeler ve dokunma hedefleri kullanır.",
   "settings_shortcuts": "Kısayollar",
-  "export_fmt_xlsx": "OpenXML (.xlsx)",
+  "export_fmt_xlsx": "OpenXML Workbook (.xlsx)",
   "export_fmt_csv": "Virgülle Ayrılmış Değerler (.csv)",
   "export_fmt_ssfs": "SolidSheets İkili (.ssfs)",
   "export_fmt_json": "JSON Verisi (.json)",

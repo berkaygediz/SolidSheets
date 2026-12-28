@@ -295,6 +295,80 @@ class SessionController:
         dlg.tabs.setCurrentIndex(1)
         dlg.exec()
 
+    def on_embedded_chart_requested(self, req: dict) -> None:
+        """Open an embedded chart workbook received from SolidWriting via Meshranium v2."""
+        from unified_libs.xlsx import read_xlsx_bytes
+
+        win = self._win
+        raw_bytes = req.get("xlsx_bytes")
+        block_id = str(req.get("block_id") or "").strip()
+        if not isinstance(raw_bytes, (bytes, bytearray)) or not block_id:
+            return
+        ul_wb = read_xlsx_bytes(bytes(raw_bytes))
+        if not ul_wb.sheets:
+            return
+        title = str(req.get("title") or "Chart Data")[:31]
+        win.sheet_model.apply_command_result(win.document.apply(AddSheet(title)))
+        win._sync_after_doc_change()
+        ul_sh = ul_wb.sheets[0]
+        edits = [
+            (r, c, cell_from_raw(str(u.formula or ("" if u.value is None else u.value))))
+            for (r, c), u in ul_sh.cells.items()
+        ]
+        if edits:
+            win.sheet_model.apply_command_result(
+                win.document.apply(SetCells(win.document.active_index, edits))
+            )
+        self._embedded_chart_session = {
+            "block_id": block_id,
+            "sheet_index": win.document.active_index,
+            "callback_app": str(req.get("callback_app") or "solidwriting"),
+            "callback_action": str(req.get("callback_action") or "apply_embedded_chart_update"),
+        }
+        win.grid.apply_initial_column_widths()
+        win.show_status(f"Editing embedded chart '{title}' from SolidWriting", 5000)
+
+    def build_embedded_chart_update_payload(self) -> dict | None:
+        """Serialize the active embedded-chart sheet back into a Meshranium v2 update payload."""
+        import base64
+
+        from unified_libs.sheet import Cell as UlCell
+        from unified_libs.sheet import Sheet as UlSheet
+        from unified_libs.sheet import Workbook as UlWorkbook
+        from unified_libs.xlsx import write_xlsx_bytes
+
+        sess = getattr(self, "_embedded_chart_session", None)
+        if not isinstance(sess, dict):
+            return None
+        s_idx = int(sess.get("sheet_index", -1))
+        win = self._win
+        if not 0 <= s_idx < len(win.document.sheets):
+            return None
+        sheet = win.document.sheets[s_idx]
+        ul_wb = UlWorkbook()
+        ul_sh = UlSheet(name=sheet.name[:31] or "Chart1")
+        used_r, used_c = sheet.used_bounds()
+        for r in range(used_r):
+            for c in range(used_c):
+                cell = sheet.get(r, c)
+                if not cell.raw:
+                    continue
+                val = cell.value if cell.value is not None else cell.raw
+                ul_sh.cells[(r, c)] = UlCell(
+                    value=val if isinstance(val, (type(None), bool, int, float, str)) else str(val)
+                )
+        ul_wb.sheets.append(ul_sh)
+        xlsx_bytes = write_xlsx_bytes(ul_wb)
+        return {
+            "v": 2,
+            "app": sess.get("callback_app", "solidwriting"),
+            "action": sess.get("callback_action", "apply_embedded_chart_update"),
+            "payload": {
+                "block_id": sess["block_id"],
+                "xlsx_base64": base64.b64encode(xlsx_bytes).decode("ascii"),
+            },
+        }
+
     def on_bridge_table(self, table_data: dict) -> None:
         win = self._win
         headers = table_data.get("headers") or []

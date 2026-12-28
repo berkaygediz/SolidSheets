@@ -360,6 +360,9 @@ class MainWindow(QMainWindow):
         self.sheet_tabs.reorderRequested.connect(self.session.reorder_sheet)
         self.sheet_tabs.zoomChanged.connect(self.session.set_zoom_percent)
         self.bridge.table_received.connect(self.session.on_bridge_table)
+        self.bridge.embedded_chart_requested.connect(
+            self.session.on_embedded_chart_requested
+        )
 
     def _set_document(self, doc: Document) -> None:
         recent = list(self.document.recent_files)
