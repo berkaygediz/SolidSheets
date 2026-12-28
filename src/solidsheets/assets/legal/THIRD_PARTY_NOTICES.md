@@ -1,6 +1,6 @@
 # Third-Party Notices
 
-SolidSheets 2026.12 (2.0.0) includes, links against, or distributes the
+SolidSheets 2026.12 (2.4.0) includes, links against, or distributes the
 following third-party software. Each component remains under its own license
 and copyright; the notices and license texts below apply to the corresponding
 component. SolidSheets itself is licensed under the Apache License, Version
@@ -37,7 +37,7 @@ For further information use the contact form at https://www.qt.io/contact-us.
 
 ## unified-libs
 
-- **Version:** 2.3.0+
+- **Version:** 2.4.0+
 - **License:** Apache-2.0
 - **Copyright:** Copyright 2026 Berkay Gediz and unified-libs contributors
 - **Project:** https://github.com/berkaygediz/unified-libs

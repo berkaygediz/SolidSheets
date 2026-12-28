@@ -1,0 +1,25 @@
+app-id: io.github.berkaygediz.solidsheets
+runtime: org.freedesktop.Platform
+runtime-version: '25.08'
+sdk: org.freedesktop.Sdk
+command: solidsheets
+finish-args:
+  - --share=ipc
+  - --socket=fallback-x11
+  - --socket=wayland
+  - --device=dri
+  - --filesystem=xdg-documents
+  - --filesystem=xdg-desktop
+  - --filesystem=xdg-download
+modules:
+  - name: solidsheets
+    buildsystem: simple
+    build-commands:
+      - install -d /app/opt/solidsheets /app/bin
+      - cp -a opt/solidsheets/. /app/opt/solidsheets/
+      - install -Dm755 bin/solidsheets /app/bin/solidsheets
+      - install -Dm644 usr/share/applications/io.github.berkaygediz.solidsheets.desktop /app/share/applications/io.github.berkaygediz.solidsheets.desktop
+      - install -Dm644 usr/share/metainfo/io.github.berkaygediz.solidsheets.metainfo.xml /app/share/metainfo/io.github.berkaygediz.solidsheets.metainfo.xml
+    sources:
+      - type: dir
+        path: payload

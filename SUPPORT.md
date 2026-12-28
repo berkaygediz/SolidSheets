@@ -17,7 +17,7 @@ https://github.com/berkaygediz/SolidSheets/issues
 
 Include:
 
-- SolidSheets version (for example `2026.12 (2.0.0)`)
+- SolidSheets version (for example `2026.12 (2.4.0)`)
 - Operating system and architecture, desktop or Android, and how you run it (source checkout, packaged desktop bundle, or APK)
 - Python and `uv` versions when running from source
 - Input file format (`CSV`, `SSFS`, `SSFS64`, `XLSX`, `XLS`) if relevant

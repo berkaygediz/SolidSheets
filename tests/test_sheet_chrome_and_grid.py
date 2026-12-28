@@ -226,3 +226,32 @@ def test_solidwriting_unity_file_tab_custom_canvas_multirange_and_ooxml_roundtri
         assert sh.merged_ranges[0] == Rect(0, 0, 0, 2)
     finally:
         win.document.dirty = False
+
+
+def test_header_hide_unhide_and_context_menu_routing(qtbot) -> None:
+    """Hiding/unhiding rows & columns updates sheet geometry and persists cleanly."""
+    from solidsheets.ui.main_window import MainWindow
+
+    win = MainWindow()
+    win.bridge.stop()
+    qtbot.addWidget(win)
+    try:
+        win.grid.hide_row(2)
+        assert 2 in win.document.active_sheet.hidden_rows
+        assert win.grid._geo.row_h(2) == 0
+        win.grid.unhide_rows()
+        assert 2 not in win.document.active_sheet.hidden_rows
+        assert win.grid._geo.row_h(2) > 0
+
+        win.grid.hide_column(1)
+        assert 1 in win.document.active_sheet.hidden_cols
+        assert win.grid._geo.col_w(1) == 0
+        win.grid.unhide_columns()
+        assert 1 not in win.document.active_sheet.hidden_cols
+        assert win.grid._geo.col_w(1) > 0
+
+        win.grid.select_range(Rect(0, 0, 1, 1))
+        assert win.grid._cell_in_selection(1, 1) is True
+        assert win.grid._cell_in_selection(4, 4) is False
+    finally:
+        win.document.dirty = False

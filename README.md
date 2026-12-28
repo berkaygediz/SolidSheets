@@ -2,7 +2,7 @@
 
 ![SolidSheets Banner](assets/brand/solidsheets_banner.png)
 
-![Version](https://img.shields.io/badge/version-2026.12%20(2.0.0)-0F766E)
+![Version](https://img.shields.io/badge/version-2026.12%20(2.4.0)-0F766E)
 ![License](https://img.shields.io/badge/license-Apache%202.0-16A34A)
 ![Python](https://img.shields.io/badge/python-3.14%20%7C%203.12%2B-3776AB)
 
@@ -25,7 +25,7 @@ SolidSheets is a desktop and mobile spreadsheet editor for XLSX, XLS, ODS, CSV, 
 
 - Python 3.12+ (tested on 3.14)
 - `PySide6-Essentials>=6.12.1`
-- `unified-libs[all]>=2.3.0`
+- `unified-libs>=2.4.0`
 - [uv](https://docs.astral.sh/uv/)
 
 ## Quick start

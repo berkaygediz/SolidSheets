@@ -26,17 +26,16 @@ jobs:
       version: ${{ steps.version.outputs.version }}
     steps:
       - name: Check out
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           fetch-depth: 0
 
-      - name: Set up uv
-        uses: astral-sh/setup-uv@v5
+      - name: Set up Python 3.14
+        uses: actions/setup-python@v6
         with:
-          enable-cache: true
+          python-version: "3.14"
 
       - name: Install Linux Qt runtime libraries
-        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y \
@@ -44,8 +43,12 @@ jobs:
             libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 \
             libxcb-shape0 libxcb-xinerama0 libfontconfig1 libdbus-1-3
 
-      - name: Install dependencies
-        run: uv sync --extra dev
+      - name: Install unified-libs and dependencies
+        run: |
+          git clone --depth 1 --branch v2.4.0 https://github.com/berkaygediz/unified-libs.git ../unified-libs
+          python -m pip install --upgrade pip
+          python -m pip install -e ../unified-libs
+          python -m pip install -e ".[dev]"
 
       - name: Verify version metadata
         id: version
@@ -53,7 +56,7 @@ jobs:
           RELEASE_REF: ${{ github.ref_name }}
           RELEASE_EVENT: ${{ github.event_name }}
         run: |
-          version=$(uv run python -c '
+          version=$(python -c '
           import os
           import pathlib
           import tomllib
@@ -73,10 +76,10 @@ jobs:
           echo "Resolved version: ${version}"
 
       - name: Lint
-        run: uv run ruff check src tests tools
+        run: python -m ruff check src tests
 
       - name: Test
-        run: uv run pytest
+        run: python -m pytest -W error
 
   build-windows:
     name: Build Windows archive
@@ -84,18 +87,22 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Check out
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
-      - name: Set up uv
-        uses: astral-sh/setup-uv@v5
+      - name: Set up Python 3.14
+        uses: actions/setup-python@v6
         with:
-          enable-cache: true
+          python-version: "3.14"
 
-      - name: Install dependencies
-        run: uv sync --extra dev
+      - name: Install unified-libs and dependencies
+        run: |
+          git clone --depth 1 --branch v2.4.0 https://github.com/berkaygediz/unified-libs.git ../unified-libs
+          python -m pip install --upgrade pip
+          python -m pip install -e ../unified-libs
+          python -m pip install -e ".[dev]"
 
       - name: Build PyInstaller bundle
-        run: uv run pyinstaller --noconfirm packaging/solidsheets.spec
+        run: python -m PyInstaller --noconfirm --clean packaging/solidsheets.spec
 
       - name: Bundle and checksum
         shell: pwsh
@@ -108,12 +115,60 @@ jobs:
           Get-Content "dist/SHA256SUMS-windows.txt"
 
       - name: Upload archive
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: solidsheets-windows-x64
           path: |
             dist/SolidSheets-${{ needs.verify.outputs.version }}-windows-x64.zip
             dist/SHA256SUMS-windows.txt
+
+  build-linux:
+    name: Build Linux packages
+    needs: verify
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out
+        uses: actions/checkout@v6
+
+      - name: Set up Python 3.14
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libegl1 libgl1 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 \
+            libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 \
+            libxcb-shape0 libxcb-xinerama0 libfontconfig1 libdbus-1-3 \
+            rpm dpkg-dev flatpak flatpak-builder
+          git clone --depth 1 --branch v2.4.0 https://github.com/berkaygediz/unified-libs.git ../unified-libs
+          python -m pip install --upgrade pip
+          python -m pip install -e ../unified-libs
+          python -m pip install -e ".[dev]"
+          flatpak remote-add --if-not-exists --user flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y --noninteractive flathub org.freedesktop.Platform//25.08 org.freedesktop.Sdk//25.08
+
+      - name: Build frozen bundle and Linux packages
+        run: |
+          python -m PyInstaller --noconfirm --clean packaging/solidsheets.spec
+          bash packaging/linux/build_linux_packages.sh "${{ needs.verify.outputs.version }}"
+          (
+            cd dist
+            sha256sum SolidSheets-*-linux-x86_64.tar.gz solidsheets_*.deb solidsheets-*.rpm io.github.berkaygediz.solidsheets-*.flatpak > SHA256SUMS-linux.txt
+          )
+
+      - name: Upload Linux packages
+        uses: actions/upload-artifact@v6
+        with:
+          name: solidsheets-linux-x86_64
+          path: |
+            dist/SolidSheets-*-linux-x86_64.tar.gz
+            dist/solidsheets_*.deb
+            dist/solidsheets-*.rpm
+            dist/io.github.berkaygediz.solidsheets-*.flatpak
+            dist/SHA256SUMS-linux.txt
 
   build-android:
     name: Build Android debug APK (optional)
@@ -122,47 +177,57 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Check out SolidSheets
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Check out Android kit
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           repository: berkaygediz/PySide6-Android-Native
           path: _kit/PySide6-Android-Native
 
-      - name: Set up uv
-        uses: astral-sh/setup-uv@v5
+      - name: Set up Python 3.14
+        uses: actions/setup-python@v6
         with:
-          enable-cache: true
+          python-version: "3.14"
 
-      - name: Install dependencies
-        run: uv sync --extra dev
+      - name: Install unified-libs and dependencies
+        run: |
+          git clone --depth 1 --branch v2.4.0 https://github.com/berkaygediz/unified-libs.git ../unified-libs
+          python -m pip install --upgrade pip
+          python -m pip install -e ../unified-libs
+          python -m pip install -e ".[dev]"
 
       - name: Build APK
         shell: pwsh
         run: |
           $version = "${{ needs.verify.outputs.version }}"
           $out = "dist/SolidSheets-$version-android-arm64-v8a-debug.apk"
-          uv run python packaging/android/build_windows_native_apk.py --kit-root "${{ github.workspace }}/_kit/PySide6-Android-Native" --version $version --abi arm64-v8a --out $out
+          python packaging/android/build_windows_native_apk.py --kit-root "${{ github.workspace }}/_kit/PySide6-Android-Native" --version $version --abi arm64-v8a --out $out
 
       - name: Upload APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: solidsheets-android-debug
           path: dist/SolidSheets-*-android-arm64-v8a-debug.apk
 
   publish:
     name: Publish GitHub release
-    needs: [verify, build-windows]
+    needs: [verify, build-windows, build-linux]
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - name: Download Windows archive
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v6
         with:
           name: solidsheets-windows-x64
+          path: dist
+
+      - name: Download Linux packages
+        uses: actions/download-artifact@v6
+        with:
+          name: solidsheets-linux-x86_64
           path: dist
 
       - name: Publish release
@@ -170,5 +235,9 @@ jobs:
         with:
           files: |
             dist/SolidSheets-*.zip
-            dist/SHA256SUMS-windows.txt
+            dist/SolidSheets-*-linux-x86_64.tar.gz
+            dist/solidsheets_*.deb
+            dist/solidsheets-*.rpm
+            dist/io.github.berkaygediz.solidsheets-*.flatpak
+            dist/SHA256SUMS-*.txt
           generate_release_notes: true

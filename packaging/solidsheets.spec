@@ -1,5 +1,5 @@
 # -*- mode: python ; coding: utf-8 -*-
-"""PyInstaller spec for SolidSheets 2026.12 (onedir build)."""
+"""PyInstaller spec for SolidSheets 2.4.0 (onedir build)."""
 
 from pathlib import Path
 
@@ -39,8 +39,20 @@ hiddenimports = [
     "solidsheets.ui.settings_dialog",
     "solidsheets.ui.stats_dialog",
     "solidsheets.ui.sheet_view",
+    "solidsheets.ui.sheet_geo",
+    "solidsheets.ui.sheet_painter",
+    "solidsheets.ui.grid_engine",
     "solidsheets.ui.graph_dock",
     "solidsheets.ui.theme",
+    "unified_libs.xml",
+    "unified_libs.xml.nodes",
+    "unified_libs.opc",
+    "unified_libs.cfb",
+    "unified_libs.sheet",
+    "unified_libs.numfmt",
+    "unified_libs.xlsx",
+    "unified_libs.xls",
+    "unified_libs.ods",
 ]
 
 a = Analysis(
@@ -91,7 +103,7 @@ exe = EXE(
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
-    upx=True,
+    upx=False,
     console=False,
     icon=str(ROOT / "assets" / "icons" / "solidsheets.ico")
     if (ROOT / "assets" / "icons" / "solidsheets.ico").exists()
@@ -103,7 +115,7 @@ coll = COLLECT(
     a.binaries,
     a.datas,
     strip=False,
-    upx=True,
+    upx=False,
     upx_exclude=[],
     name="SolidSheets",
 )

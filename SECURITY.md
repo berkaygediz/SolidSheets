@@ -4,8 +4,8 @@
 
 | Version | Supported |
 | --- | --- |
-| 2026.12 (2.0.0) | Yes |
-| < 2.0.0 (1.x) | No longer supported |
+| 2026.12 (2.4.0) | Yes |
+| < 2.4.0 | No longer supported |
 
 ## Reporting a Vulnerability
 

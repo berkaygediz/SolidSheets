@@ -1274,8 +1274,15 @@ class SheetView(QAbstractScrollArea):
             event.accept()
             return
 
-        # 4. Header clicks / drags
+        # 4. Header clicks / drags (plus active filter badge click)
         if zone == "col_hdr" and c >= 0:
+            filter_col = getattr(self.proxy_model, "_filter_col", None) if self.proxy_model.filter_active else None
+            if filter_col == c:
+                col_box = self._geo.cell_rect(0, c, self._sx(), self._sy())
+                if col_box is not None and float(pos.x()) >= col_box.right() - 18.0:
+                    self.filterRequested.emit(c)
+                    event.accept()
+                    return
             self._drag_mode = "col_select"
             if ctrl:
                 self._extra_ranges.append(self._primary_range.normalized())
@@ -1494,8 +1501,60 @@ class SheetView(QAbstractScrollArea):
             return
         super().wheelEvent(event)
 
+    # -------------------------------------------------------- hide / unhide & sizing
+    def hide_row(self, row: int) -> None:
+        sheet = self.source_model.sheet
+        sheet.hidden_rows.add(row)
+        self._geo.invalidate()
+        self._sync_scrollbars()
+        self.viewport().update()
+
+    def unhide_rows(self) -> None:
+        sheet = self.source_model.sheet
+        sheet.hidden_rows.clear()
+        self._geo.invalidate()
+        self._sync_scrollbars()
+        self.viewport().update()
+
+    def hide_column(self, col: int) -> None:
+        sheet = self.source_model.sheet
+        sheet.hidden_cols.add(col)
+        self._geo.invalidate()
+        self._sync_scrollbars()
+        self.viewport().update()
+
+    def unhide_columns(self) -> None:
+        sheet = self.source_model.sheet
+        sheet.hidden_cols.clear()
+        self._geo.invalidate()
+        self._sync_scrollbars()
+        self.viewport().update()
+
+    def prompt_row_height(self, row: int) -> None:
+        from PySide6.QtWidgets import QInputDialog
+
+        cur = int(self.source_model.sheet.row_heights.get(row, self._geo.default_row_h))
+        val, ok = QInputDialog.getInt(self, "Row Height", "Height (px):", cur, 14, 600)
+        if ok:
+            self.source_model.sheet.row_heights[row] = val
+            self._geo.invalidate()
+            self._sync_scrollbars()
+            self.viewport().update()
+
+    def prompt_column_width(self, col: int) -> None:
+        from PySide6.QtWidgets import QInputDialog
+
+        cur = int(self.source_model.sheet.col_widths.get(col, self._geo.default_col_w))
+        val, ok = QInputDialog.getInt(self, "Column Width", "Width (px):", cur, 24, 1000)
+        if ok:
+            self.source_model.sheet.col_widths[col] = val
+            self._geo.invalidate()
+            self._sync_scrollbars()
+            self.viewport().update()
+
     # -------------------------------------------------------- header menus
     def _show_row_header_menu(self, pos: QPoint, row: int) -> None:
+        sh = self.source_model.sheet
         show_row_header_menu(
             self.viewport().mapToGlobal(pos),
             row,
@@ -1505,9 +1564,15 @@ class SheetView(QAbstractScrollArea):
             self.delete_current_row,
             self.autofit_row,
             self,
+            on_hide_row=self.hide_row,
+            on_unhide_rows=self.unhide_rows,
+            on_set_row_height=self.prompt_row_height,
+            on_clear_row=lambda r: (self.selectRow(r), self.clear_selection(True, False)),
+            has_hidden_rows=bool(sh.hidden_rows),
         )
 
     def _show_col_header_menu(self, pos: QPoint, col: int) -> None:
+        sh = self.source_model.sheet
         show_column_header_menu(
             self.viewport().mapToGlobal(pos),
             col,
@@ -1522,9 +1587,36 @@ class SheetView(QAbstractScrollArea):
             self.autofit_column,
             filter_active=self.proxy_model.filter_active,
             parent=self,
+            on_hide_col=self.hide_column,
+            on_unhide_cols=self.unhide_columns,
+            on_set_col_width=self.prompt_column_width,
+            on_clear_col=lambda c: (self.selectColumn(c), self.clear_selection(True, False)),
+            has_hidden_cols=bool(sh.hidden_cols),
         )
 
+    def _cell_in_selection(self, row: int, col: int) -> bool:
+        for rect in self.selected_ranges():
+            norm = rect.normalized()
+            if norm.top <= row <= norm.bottom and norm.left <= col <= norm.right:
+                return True
+        return False
+
     def contextMenuEvent(self, event) -> None:  # noqa: N802
+        pos = event.pos()
+        zone, r, c = self._geo.hit_test(float(pos.x()), float(pos.y()), self._sx(), self._sy())
+        if zone in ("col_hdr", "col_resize") and c >= 0:
+            if not self._cell_in_selection(0, c):
+                self.selectColumn(c)
+            self._show_col_header_menu(pos, c)
+            return
+        if zone in ("row_hdr", "row_resize") and r >= 0:
+            if not self._cell_in_selection(r, 0):
+                self.selectRow(r)
+            self._show_row_header_menu(pos, r)
+            return
+        if zone == "cell" and r >= 0 and c >= 0 and not self._cell_in_selection(r, c):
+            self._anchor = (r, c)
+            self._set_active_and_range(r, c, Rect(r, c, r, c), clear_extra=True, ensure_visible=False)
         build_cell_context_menu(self, self._t).exec(event.globalPos())
 
     # -------------------------------------------------------- keyboard navigation

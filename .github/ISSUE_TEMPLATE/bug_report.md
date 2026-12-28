@@ -20,7 +20,7 @@ What went wrong?
 What did you expect to happen?
 
 **Environment**
-- SolidSheets version (Help > About): [e.g. 2026.12 (2.0.0)]
+- SolidSheets version (Help > About): [e.g. 2026.12 (2.4.0)]
 - Platform: [Windows 10/11, Linux distribution, Android device and version]
 - Installation: [source with uv, Windows portable build, Android APK]
 - Python version (if running from source): [e.g. 3.14.x]
