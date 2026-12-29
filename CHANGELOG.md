@@ -1,0 +1,17 @@
+# Changelog
+
+All notable changes to SolidSheets are documented in this file.
+
+## 2.4.1
+
+- Added WYSIWYG font family picker with theme fonts, typeface previews, script samples, and search filtering.
+- Improved grid selection glide, wheel scrolling smoothness, and high-contrast scrollbars across all scales.
+- Fixed Paste Values, sheet-scoped conditional formatting and sparklines, data validation enforcement and dropdowns, Backstage print controls, and PDF export fidelity.
+- Completed Ribbon group captions and core spreadsheet workflows across Insert, Page Layout, Formulas, Data, Review, and View tabs.
+- Fixed Linux Flatpak hicolor icon packaging and standard XLSX bold persistence.
+
+## 2.4.0
+
+- Unified visual language, seven-theme palette system, and Start screen with the SolidWriting suite.
+- Added custom `QPainter` sheet canvas, row/column header context menus, and Linux tarball/DEB/RPM/Flatpak packaging.
+- Migrated workbook I/O and formula evaluation onto `unified-libs`.

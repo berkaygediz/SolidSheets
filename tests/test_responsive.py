@@ -68,7 +68,7 @@ def test_main_window_responsive_modes(window: MainWindow, qtbot) -> None:
     assert window.menuBar().isVisible() is False
     assert window.mobile_header.isVisible() is True
     window.ribbon._build_mobile_overflow_menu()
-    assert len(window._mobile_overflow_menu.actions()) == 8
+    assert len(window._mobile_overflow_menu.actions()) == 6
     assert all(a.menu() is None for a in window._mobile_overflow_menu.actions())
     assert window.fmt_toolbar.isVisible() is False
     assert window.graph_dock.drawer_placement == "bottom"

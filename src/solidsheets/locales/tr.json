@@ -1,4 +1,10 @@
 {
+  "font_theme_fonts": "Tema Yazı Tipleri",
+  "font_all_fonts": "Tüm Yazı Tipleri",
+  "font_headings_badge": "(Başlıklar)",
+  "font_body_badge": "(Gövde)",
+  "fmt_grow_font": "Yazı Tipi Boyutunu Büyüt",
+  "fmt_shrink_font": "Yazı Tipi Boyutunu Küçült",
   "about": "Hakkında",
   "about_copy_sysinfo": "Sistem Bilgisini Kopyala",
   "about_description": "Masaüstü ve mobil elektronik tablo düzenleyici.",
@@ -479,5 +485,21 @@
   "view_mode_page_break": "Sayfa Sonu Önizleme",
   "sheet_prev": "Önceki Sayfa",
   "sheet_next": "Sonraki Sayfa",
-  "sheet_list": "Tüm Sayfalar"
+  "sheet_list": "Tüm Sayfalar",
+  "freeze_panes": "Bölmeleri Dondur",
+  "unfreeze_panes": "Bölmeleri Çöz",
+  "show_formulas": "Formülleri Göster",
+  "format_painter": "Biçim Boyacısı",
+  "fmt_strikethrough": "Üstü Çizili",
+  "fmt_valign_top": "Üste Hizala",
+  "fmt_valign_center": "Ortaya Hizala",
+  "fmt_valign_bottom": "Alta Hizala",
+  "fmt_inc_decimals": "Ondalık Artır",
+  "fmt_dec_decimals": "Ondalık Azalt",
+  "style_normal": "Normal",
+  "style_good": "İyi",
+  "style_bad": "Kötü",
+  "style_neutral": "Nötr",
+  "cell_note": "Hücre Notu",
+  "protect_sheet": "Sayfayı Koru"
 }

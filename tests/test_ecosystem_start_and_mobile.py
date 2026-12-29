@@ -98,6 +98,7 @@ def test_ribbon_tabs_uniform_height_collapse_and_mobile_touch_targets(qtbot) -> 
         "review",
         "view",
         "automate",
+        "help",
     ):
         win.ribbon.set_active_tab(tab_id, animate=False)
         assert win.ribbon.active_tab == tab_id
@@ -211,7 +212,7 @@ def test_embedded_print_preview_live_retranslate_and_ribbon_badges(qtbot) -> Non
     tr = load_locale("tr")
     win.session.change_language("tr")
     badge_texts = [btn.text() for btn, fixed, _icon in win.ribbon._action_btns if fixed and btn.objectName() == "RibbonBadgeBtn"]
-    assert badge_texts == ["B", "I", "U", "L", "C", "R"]
+    assert badge_texts == ["B", "I", "U", "S", "T", "M", "B", "L", "C", "R", "$", "%", ".0+", ".0-"]
     assert win.start_screen.settings_view.search_input.placeholderText() == tr["settings_search_placeholder"]
     assert win.start_screen.settings_view._nav_btns["meshranium"].text() == tr["settings_tab_meshranium"]
     # Settings search matches translated Turkish row text live
@@ -222,10 +223,10 @@ def test_embedded_print_preview_live_retranslate_and_ribbon_badges(qtbot) -> Non
     # Restore English
     win.session.change_language("en")
 
-    # Mobile overflow menu is flat (no nested desktop submenus)
+    # Mobile overflow menu is flat (no nested desktop submenus, no Settings/About duplicates)
     win.ribbon._build_mobile_overflow_menu()
     acts = win.ribbon.mobile_overflow_menu.actions()
-    assert len(acts) == 8
+    assert len(acts) == 6
     assert all(a.menu() is None for a in acts)
 
     # Ctrl+P action opens embedded Backstage Print Preview page with real rendered page images
@@ -531,3 +532,47 @@ def test_command_palette_shrinks_height_for_single_match(qtbot) -> None:
     dlg.search.setText("export_pdf")
     assert dlg.list_widget.count() == 1
     assert dlg.height() < full_h
+
+
+def test_solidsheets_wysiwyg_font_picker_touch_defer_and_aliases(qtbot) -> None:
+    """Touch mode defers font/size/number combo popups to release and resolves serif/mono preview aliases."""
+    from PySide6.QtCore import QEvent, QPointF, Qt
+    from PySide6.QtGui import QMouseEvent
+
+    from solidsheets.ui.font_picker import _METRIC_PREVIEW_ALIASES, _resolve_preview_family
+
+    assert "georgia" in _METRIC_PREVIEW_ALIASES
+    assert "consolas" in _METRIC_PREVIEW_ALIASES
+    assert _resolve_preview_family("Georgia, serif") != ""
+
+    win = MainWindow(show_start=False)
+    qtbot.addWidget(win)
+    win.resize(390, 844)
+    win.responsive.update_for_width(390)
+    win.show()
+    qtbot.waitExposed(win)
+
+    fc = win.ribbon.font_family_combo
+    assert fc._touch_mode is True
+    assert fc._delegate._touch_mode is True
+    assert fc.lineEdit() is not None and fc.lineEdit().isReadOnly() is True
+
+    # Simulate QScroller synthetic Press + immediate Release on lineEdit; deferred showPopup must fire cleanly
+    opened: list[bool] = []
+    orig_show = fc.showPopup
+    fc.showPopup = lambda: opened.append(True)  # type: ignore[method-assign]
+    try:
+        le = fc.lineEdit()
+        assert le is not None
+        pos = QPointF(12.0, 12.0)
+        gpos = QPointF(le.mapToGlobal(pos.toPoint()))
+        press = QMouseEvent(QEvent.Type.MouseButtonPress, pos, gpos, Qt.MouseButton.LeftButton, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
+        rel = QMouseEvent(QEvent.Type.MouseButtonRelease, pos, gpos, Qt.MouseButton.LeftButton, Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier)
+        assert fc.eventFilter(le, press) is True
+        assert opened == []
+        assert fc.eventFilter(le, rel) is True
+        qtbot.wait(30)
+        assert opened == [True]
+    finally:
+        fc.showPopup = orig_show  # type: ignore[method-assign]
+

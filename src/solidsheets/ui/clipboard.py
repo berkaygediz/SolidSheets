@@ -12,9 +12,12 @@ from solidsheets.core.commands import ClearRange, SetCells
 from solidsheets.core.selection import Rect
 from solidsheets.model.sheet_model import SheetModel
 
+_LAST_COPY_VALUES: tuple[str, list[list[str]]] | None = None
+
 
 def copy_rect_as_tsv(model: SheetModel, rect: Rect | None) -> str:
     """Copy a rectangular selection as TSV text to the system clipboard."""
+    global _LAST_COPY_VALUES
     if rect is None:
         return ""
     norm = rect.normalized()
@@ -23,11 +26,38 @@ def copy_rect_as_tsv(model: SheetModel, rect: Rect | None) -> str:
         "\t".join(sheet.raw_at(r, c) for c in range(norm.left, norm.right + 1))
         for r in range(norm.top, norm.bottom + 1)
     ]
+    eval_rows = [
+        [sheet.display_at(r, c) for c in range(norm.left, norm.right + 1)]
+        for r in range(norm.top, norm.bottom + 1)
+    ]
     text = "\n".join(lines)
+    _LAST_COPY_VALUES = (text, eval_rows)
     cb = QGuiApplication.clipboard()
     if cb is not None:
         cb.setText(text)
     return text
+
+
+def copy_rect_as_markdown(model: SheetModel, rect: Rect | None) -> str:
+    """Copy a rectangular selection as a GitHub-flavored Markdown table."""
+    if rect is None:
+        return ""
+    norm = rect.normalized()
+    sheet = model.sheet
+    rows = [
+        [sheet.display_at(r, c).replace("|", "\\|") for c in range(norm.left, norm.right + 1)]
+        for r in range(norm.top, norm.bottom + 1)
+    ]
+    if not rows:
+        return ""
+    header = "| " + " | ".join(rows[0]) + " |"
+    sep = "| " + " | ".join("---" for _ in rows[0]) + " |"
+    body = ["| " + " | ".join(row) + " |" for row in rows[1:]]
+    md = "\n".join([header, sep, *body])
+    cb = QGuiApplication.clipboard()
+    if cb is not None:
+        cb.setText(md)
+    return md
 
 
 def paste_tsv_at(
@@ -43,6 +73,9 @@ def paste_tsv_at(
         text = cb.text() if cb is not None else ""
     if not text:
         return False
+    eval_grid: list[list[str]] | None = None
+    if values_only and _LAST_COPY_VALUES is not None and _LAST_COPY_VALUES[0] == text:
+        eval_grid = _LAST_COPY_VALUES[1]
     rows = [line.split("\t") for line in text.replace("\r\n", "\n").split("\n")]
     if rows and rows[-1] == [""]:
         rows.pop()
@@ -56,8 +89,15 @@ def paste_tsv_at(
         for c_off, raw in enumerate(row_cells):
             c = start_col + c_off
             fmt = sheet.format_at(r, c)
-            if values_only and raw.startswith("="):
-                raw = ""
+            if values_only:
+                if (
+                    eval_grid is not None
+                    and r_off < len(eval_grid)
+                    and c_off < len(eval_grid[r_off])
+                ):
+                    raw = eval_grid[r_off][c_off]
+                elif raw.startswith("="):
+                    raw = ""
             edits.append((r, c, cell_from_raw(raw, fmt=fmt)))
 
     res = model.document.apply(SetCells(model.sheet_index, edits))
@@ -123,6 +163,26 @@ def build_cell_context_menu(view, t: Callable[[str], str]) -> QMenu:
     copy.setShortcut(QKeySequence.StandardKey.Copy)
     copy.triggered.connect(view.copy_selection)
     menu.addAction(copy)
+
+    copy_md = QAction("Copy as Markdown", menu)
+    copy_md.triggered.connect(lambda: copy_rect_as_markdown(view.source_model, view.selected_rect()))
+    menu.addAction(copy_md)
+
+    rules = getattr(view.source_model.sheet, "validation_rules", None)
+    if isinstance(rules, dict):
+        active = view.active_coord() if hasattr(view, "active_coord") else (0, 0)
+        rule = rules.get(active)
+        if rule is not None and getattr(rule, "kind", "") == "list":
+            items = list(getattr(rule, "list_items", ()) or ())
+            if not items and getattr(rule, "value1", ""):
+                items = [p.strip() for p in rule.value1.split(",") if p.strip()]
+            if items:
+                pick_menu = menu.addMenu("Pick Validated Value")
+                for choice in items[:30]:
+                    pick_menu.addAction(
+                        choice,
+                        lambda _c=False, v=choice, rc=active: view.set_raw_text(rc[0], rc[1], v),
+                    )
 
     cb = QApplication.clipboard()
     has_clip = bool(cb and cb.text())

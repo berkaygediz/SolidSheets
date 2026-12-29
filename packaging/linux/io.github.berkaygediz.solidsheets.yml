@@ -20,6 +20,7 @@ modules:
       - install -Dm755 bin/solidsheets /app/bin/solidsheets
       - install -Dm644 usr/share/applications/io.github.berkaygediz.solidsheets.desktop /app/share/applications/io.github.berkaygediz.solidsheets.desktop
       - install -Dm644 usr/share/metainfo/io.github.berkaygediz.solidsheets.metainfo.xml /app/share/metainfo/io.github.berkaygediz.solidsheets.metainfo.xml
+      - install -Dm644 usr/share/icons/hicolor/512x512/apps/io.github.berkaygediz.solidsheets.png /app/share/icons/hicolor/512x512/apps/io.github.berkaygediz.solidsheets.png
     sources:
       - type: dir
         path: payload

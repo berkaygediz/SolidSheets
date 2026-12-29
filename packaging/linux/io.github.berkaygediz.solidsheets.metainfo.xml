@@ -11,6 +11,6 @@
   <launchable type="desktop-id">io.github.berkaygediz.solidsheets.desktop</launchable>
   <url type="homepage">https://github.com/berkaygediz/SolidSheets</url>
   <releases>
-    <release version="2.4.0" date="2026-12-29"/>
+    <release version="2.4.1" date="2026-12-29"/>
   </releases>
 </component>

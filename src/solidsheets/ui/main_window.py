@@ -117,11 +117,12 @@ class MainWindow(QMainWindow):
         self.ribbon.printClicked.connect(lambda: self.open_start_screen("print"))
         self.ribbon.exportClicked.connect(lambda: self.open_start_screen("export"))
         self.ribbon.optionsClicked.connect(lambda: self.open_start_screen("options"))
+        self.ribbon.meshraniumOptionsClicked.connect(lambda: self.session.open_settings_dialog("meshranium"))
         self.ribbon.commandPaletteClicked.connect(self.show_command_palette)
         self.ribbon.chartsToggleClicked.connect(self.graph_dock.toggle_drawer)
         self.ribbon.formulaPresetRequested.connect(self._apply_formula_preset)
         self.ribbon.fxPopupRequested.connect(self.formula_bar.fx_btn.click)
-        self.ribbon.numberFormatChanged.connect(lambda nf: self.apply_format(number_format=nf))
+        self.ribbon.numberFormatChanged.connect(lambda nf: self.apply_format(number_format=nf, custom_num_fmt=None))
         self.ribbon.fgColorChanged.connect(lambda fg: self.apply_format(fg_color=fg))
         self.ribbon.bgColorChanged.connect(lambda bg: self.apply_format(bg_color=bg))
         self.ribbon.fontFamilyChanged.connect(lambda fam: self.apply_format(font_family=fam))
@@ -413,6 +414,8 @@ class MainWindow(QMainWindow):
         self.grid.set_freeze_panes(doc.active_sheet.frozen_rows > 0, doc.active_sheet.frozen_cols > 0)
         self.menus.update_recent_files(self.document.recent_files, self.open_file)
         self._sync_after_doc_change()
+        self.grid.horizontalScrollBar().setValue(0)
+        self.grid.verticalScrollBar().setValue(0)
         self.grid.go_to_cell(0, 0)
 
     def new_document(self) -> None:
@@ -454,12 +457,46 @@ class MainWindow(QMainWindow):
         self.sheet_model.apply_command_result(self.document.redo())
         self._sync_after_doc_change()
 
+    def _action_opt(self, action_id: str):
+        try:
+            return self.registry.get(action_id)
+        except KeyError:
+            return None
+
     def _on_coord_changed(self, row: int, col: int) -> None:
         sheet = self.document.active_sheet
+        pending_fmt = getattr(self, "_format_painter_fmt", None)
+        if pending_fmt is not None and not getattr(self, "_format_painter_arming", False):
+            self._format_painter_fmt = None
+            if (fp := self._action_opt("fmt.format_painter")) is not None:
+                fp.setChecked(False)
+            self.apply_format(
+                bold=pending_fmt.bold,
+                italic=pending_fmt.italic,
+                underline=pending_fmt.underline,
+                strikethrough=pending_fmt.strikethrough,
+                align=pending_fmt.align,
+                v_align=pending_fmt.v_align,
+                fg_color=pending_fmt.fg_color,
+                bg_color=pending_fmt.bg_color,
+                font_family=pending_fmt.font_family,
+                font_size=pending_fmt.font_size,
+                number_format=pending_fmt.number_format,
+                custom_num_fmt=pending_fmt.custom_num_fmt,
+                wrap_text=pending_fmt.wrap_text,
+            )
         fmt = sheet.format_at(row, col)
         self.formula_bar.set_cell(row, col, sheet.raw_at(row, col))
         self.fmt_toolbar.sync_from_cell(fmt, self.registry)
-        self.ribbon.sync_from_cell(fmt)
+        self.ribbon.sync_from_cell(
+            fmt,
+            default_font_family=self.grid.font().family() or "Carlito",
+            default_font_size=float(self.app_settings.font_size),
+            is_merged=(sheet.merge_at(row, col) is not None),
+        )
+        note = sheet.cell_comments.get((row, col))
+        if note:
+            self.show_status(f"Note: {note}", 4000)
 
     def _on_document_mutated(self) -> None:
         self._update_title()
@@ -470,19 +507,119 @@ class MainWindow(QMainWindow):
 
     def _sync_after_doc_change(self) -> None:
         self._on_document_mutated()
-        self.registry.get("view.freeze_row").setChecked(self.document.active_sheet.frozen_rows > 0)
-        self.registry.get("view.freeze_col").setChecked(self.document.active_sheet.frozen_cols > 0)
+        sh = self.document.active_sheet
+        self.registry.get("view.freeze_row").setChecked(sh.frozen_rows > 0)
+        self.registry.get("view.freeze_col").setChecked(sh.frozen_cols > 0)
+        if (sf := self._action_opt("view.show_formulas")) is not None:
+            sf.setChecked(bool(sh.show_formulas))
+        if (ps := self._action_opt("review.protect_sheet")) is not None:
+            ps.setChecked(bool(sh.protected))
 
     def toggle_format_flag(self, attr: str) -> None:
         r, c = self.grid.current_coord()
         self.apply_format(**{attr: not getattr(self.document.active_sheet.format_at(r, c), attr)})
 
     def apply_format(self, **changes: object) -> None:
+        if self.document.active_sheet.protected:
+            self.show_status("Sheet is protected. Unprotect on Review tab to edit.", 3000)
+            self._on_coord_changed(*self.grid.current_coord())
+            return
         if (rect := self.grid.selected_rect()) is not None:
             self.sheet_model.apply_command_result(self.document.apply(SetFormat(self.document.active_index, rect, changes)))
 
+    def toggle_format_painter(self) -> None:
+        armed = self.registry.get("fmt.format_painter").isChecked()
+        if armed:
+            r, c = self.grid.current_coord()
+            self._format_painter_arming = True
+            self._format_painter_fmt = self.document.active_sheet.format_at(r, c)
+            self._format_painter_arming = False
+            self.show_status("Format Painter active: click a cell to apply format.", 3000)
+        else:
+            self._format_painter_fmt = None
+
+    def step_decimals(self, delta: int) -> None:
+        r, c = self.grid.current_coord()
+        fmt = self.document.active_sheet.format_at(r, c)
+        cur = 0
+        if fmt.custom_num_fmt and fmt.custom_num_fmt.startswith("#,##0."):
+            cur = len(fmt.custom_num_fmt) - 6
+        elif fmt.number_format == "decimal2":
+            cur = 2
+        elif fmt.number_format == "currency":
+            cur = 2
+        elif fmt.number_format == "percent":
+            cur = 1
+        elif fmt.number_format == "integer":
+            cur = 0
+        else:
+            val = self.document.active_sheet.value_at(r, c)
+            if isinstance(val, float) and not val.is_integer():
+                frac = str(val).split(".", 1)[1]
+                cur = min(6, len(frac))
+        nxt = max(0, min(6, cur + delta))
+        custom = "#,##0" if nxt == 0 else "#,##0." + ("0" * nxt)
+        self.apply_format(custom_num_fmt=custom)
+
+    def apply_cell_style(self, preset: str) -> None:
+        t = self._tokens
+        if preset == "good":
+            self.apply_format(bg_color=t.style_good_bg, fg_color=t.style_good_fg)
+        elif preset == "bad":
+            self.apply_format(bg_color=t.style_bad_bg, fg_color=t.style_bad_fg)
+        elif preset == "neutral":
+            self.apply_format(bg_color=t.style_neutral_bg, fg_color=t.style_neutral_fg)
+        else:
+            self.apply_format(bg_color=None, fg_color=None, bold=False, italic=False, underline=False, strikethrough=False)
+
     def toggle_freeze(self) -> None:
         self.grid.set_freeze_panes(self.registry.get("view.freeze_row").isChecked(), self.registry.get("view.freeze_col").isChecked())
+
+    def freeze_panes_at_active(self) -> None:
+        self.grid.freeze_at_active_cell()
+        self._sync_after_doc_change()
+
+    def unfreeze_panes(self) -> None:
+        self.grid.set_freeze_panes(False, False)
+        self._sync_after_doc_change()
+
+    def toggle_show_formulas(self) -> None:
+        sh = self.document.active_sheet
+        sh.show_formulas = not sh.show_formulas
+        if (sf := self._action_opt("view.show_formulas")) is not None:
+            sf.setChecked(sh.show_formulas)
+        self.sheet_model.clear_view_cache()
+        self.grid.viewport().update()
+
+    def edit_cell_note(self) -> None:
+        from PySide6.QtWidgets import QInputDialog
+
+        r, c = self.grid.current_coord()
+        sh = self.document.active_sheet
+        existing = sh.cell_comments.get((r, c), "")
+        text, ok = QInputDialog.getMultiLineText(
+            self,
+            "Cell Note",
+            "Enter note (leave empty to remove):",
+            existing,
+        )
+        if not ok:
+            return
+        cleaned = text.strip()
+        if cleaned:
+            sh.cell_comments[(r, c)] = cleaned
+        else:
+            sh.cell_comments.pop((r, c), None)
+        self.document.dirty = True
+        self._update_title()
+        self.grid.viewport().update()
+
+    def toggle_protect_sheet(self) -> None:
+        sh = self.document.active_sheet
+        sh.protected = not sh.protected
+        if (ps := self._action_opt("review.protect_sheet")) is not None:
+            ps.setChecked(sh.protected)
+        self.show_status("Sheet protected (read-only formatting)." if sh.protected else "Sheet unprotected.", 3000)
 
     def show_command_palette(self) -> None:
         CommandPaletteDialog(self.registry, self.t, self).exec()

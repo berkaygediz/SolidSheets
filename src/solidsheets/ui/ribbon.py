@@ -5,8 +5,12 @@ from __future__ import annotations
 import os
 from collections.abc import Callable
 
+import shiboken6
 from PySide6.QtCore import (
     QEasingCurve,
+    QEvent,
+    QObject,
+    QPoint,
     QPointF,
     QRect,
     QSize,
@@ -20,6 +24,7 @@ from PySide6.QtGui import (
     QColor,
     QFont,
     QIcon,
+    QMouseEvent,
     QPainter,
     QPaintEvent,
     QPen,
@@ -60,11 +65,12 @@ RIBBON_TABS: tuple[tuple[str, str], ...] = (
     ("review", "ribbon_tab_review"),
     ("view", "ribbon_tab_view"),
     ("automate", "ribbon_tab_automate"),
+    ("help", "menu_help"),
 )
 
 DESKTOP_BODY_HEIGHT = 104
-MOBILE_BODY_HEIGHT_COMPACT = 92
-MOBILE_BODY_HEIGHT = 104
+MOBILE_BODY_HEIGHT_COMPACT = 104
+MOBILE_BODY_HEIGHT = 114
 
 
 def _is_offscreen() -> bool:
@@ -152,7 +158,7 @@ class _RibbonTabButton(QPushButton):
             p = QPainter(self)
             p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
             p.fillRect(
-                QRect(2, self.height() - 3, max(16, self.width() - 4), 3),
+                QRect(4, self.height() - 3, max(16, self.width() - 8), 3),
                 QColor(self._tokens.accent),
             )
             p.end()
@@ -176,7 +182,7 @@ class _ColorSwatchButton(QToolButton):
         self._is_fill = is_fill
         self._tokens = tokens
         self._t = translator
-        self._current_color: str = tokens.danger if not is_fill else tokens.match_bg
+        self._current_color: str = ""
         self.setObjectName("RibbonIconBtn")
         self.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
         self.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
@@ -205,7 +211,7 @@ class _ColorSwatchButton(QToolButton):
         self._rebuild_menu()
 
     def _refresh_icon(self) -> None:
-        bar = self._current_color or (self._tokens.match_bg if self._is_fill else self._tokens.danger)
+        bar = self._current_color or (self._tokens.border_strong if self._is_fill else self._tokens.text)
         self.setIcon(
             _letter_swatch_icon("A", bar, self._tokens.text, fill_glyph=self._is_fill, size=18)
         )
@@ -238,6 +244,38 @@ def _make_sep(parent: QWidget) -> QFrame:
     return sep
 
 
+class _TouchComboPopupFilter(QObject):
+    """Defers QComboBox.showPopup() to MouseButtonRelease in touch mode so QScroller won't dismiss it."""
+
+    def __init__(self, combo: QComboBox) -> None:
+        super().__init__(combo)
+        self._combo = combo
+        self._press_pos: QPoint | None = None
+
+    def eventFilter(self, obj: QObject, event: QEvent) -> bool:  # noqa: N802
+        if not isinstance(event, QMouseEvent) or not shiboken6.isValid(self._combo):
+            return False
+        if obj not in (self._combo, self._combo.lineEdit()):
+            return False
+        if event.button() != Qt.MouseButton.LeftButton:
+            return False
+        if event.type() == QEvent.Type.MouseButtonPress:
+            self._press_pos = event.globalPosition().toPoint()
+            return True
+        if event.type() == QEvent.Type.MouseButtonRelease:
+            start = self._press_pos
+            self._press_pos = None
+            if start is None or (event.globalPosition().toPoint() - start).manhattanLength() < 24:
+                view = self._combo.view()
+                popup = view.parentWidget() if view is not None else None
+                if popup is not None and popup.isVisible():
+                    self._combo.hidePopup()
+                else:
+                    QTimer.singleShot(0, self._combo.showPopup)
+            return True
+        return False
+
+
 class SolidSheetsRibbon(QWidget):
     """Top QAT Bar + 10-tab Strip + 2-row Rounded Ribbon Card across all 7 themes."""
 
@@ -246,6 +284,7 @@ class SolidSheetsRibbon(QWidget):
     printClicked = Signal()
     exportClicked = Signal()
     optionsClicked = Signal()
+    meshraniumOptionsClicked = Signal()
     commandPaletteClicked = Signal()
     chartsToggleClicked = Signal()
     formulaPresetRequested = Signal(str)
@@ -258,7 +297,6 @@ class SolidSheetsRibbon(QWidget):
     bordersRequested = Signal(str)
     mergeToggleRequested = Signal()
     wrapTextToggled = Signal(bool)
-    autosaveToggled = Signal(bool)
 
     def __init__(
         self,
@@ -285,6 +323,7 @@ class SolidSheetsRibbon(QWidget):
         self._custom_icon_btns: list[tuple[QToolButton, str, int]] = []
         self._tab_indices: dict[str, int] = {}
         self._body_scrolls: list[QScrollArea] = []
+        self._touch_combo_filters: dict[QComboBox, _TouchComboPopupFilter] = {}
         self._indicator_start = QRect()
         self._indicator_end = QRect()
         del populate_mobile_menu
@@ -474,8 +513,6 @@ class SolidSheetsRibbon(QWidget):
             (t("print_action"), self.printClicked.emit),
             (t("find").replace("&", "").rstrip("."), lambda: self._registry.get("edit.find").trigger()),
             (t("stats_action").replace("&", "").rstrip("."), lambda: self._registry.get("tools.stats").trigger()),
-            (t("start_options"), self.optionsClicked.emit),
-            (t("start_about"), lambda: self._registry.get("help.about").trigger()),
         )
         for label, handler in items:
             act = menu.addAction(label)
@@ -703,7 +740,7 @@ class SolidSheetsRibbon(QWidget):
         clip_col.setSpacing(1)
         clip_col.addWidget(self._make_action_btn("edit.cut", g_clip, icon_name="cut", icon_only=True))
         clip_col.addWidget(self._make_action_btn("edit.copy", g_clip, icon_name="copy", icon_only=True))
-        clip_col.addWidget(self._make_action_btn("fmt.clear_format", g_clip, icon_name="clear_fmt", icon_only=True))
+        clip_col.addWidget(self._make_action_btn("fmt.format_painter", g_clip, icon_name="clear_fmt", short_text="Painter", small_row=True))
         gcl.addLayout(clip_col)
         hrow.addWidget(g_clip)
 
@@ -714,21 +751,38 @@ class SolidSheetsRibbon(QWidget):
         font_col.setSpacing(3)
         f_r1 = QHBoxLayout()
         f_r1.setSpacing(3)
-        self.font_family_combo = QComboBox(g_font)
-        self.font_family_combo.addItems(["Carlito", "Calibri", "Liberation Sans", "Segoe UI", "Arial", "Consolas"])
-        self.font_family_combo.setFixedSize(118, 24)
-        self.font_family_combo.currentTextChanged.connect(self.fontFamilyChanged.emit)
+        from solidsheets.ui.font_picker import WysiwygFontComboBox
+
+        self.font_family_combo = WysiwygFontComboBox(self._tokens, self._t, g_font)
+        self.font_family_combo.setFixedSize(160, 24)
+        self.font_family_combo.activated.connect(self._on_font_family_activated)
+        if (fle := self.font_family_combo.lineEdit()) is not None:
+            fle.editingFinished.connect(self._on_font_family_committed)
         self.font_size_combo = QComboBox(g_font)
-        self.font_size_combo.addItems(["8", "9", "10", "11", "12", "14", "16", "18", "20", "24"])
-        self.font_size_combo.setCurrentText("11")
-        self.font_size_combo.setFixedSize(74, 24)
-        self.font_size_combo.currentTextChanged.connect(
-            lambda txt: self.fontSizeChanged.emit(float(txt)) if txt.replace(".", "", 1).isdigit() else None
-        )
+        self.font_size_combo.setEditable(True)
+        self.font_size_combo.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+        self.font_size_combo.addItems(["8", "9", "10", "11", "12", "14", "16", "18", "20", "24", "28", "36", "48", "72"])
+        self.font_size_combo.setCurrentText("10")
+        self.font_size_combo.setFixedSize(76, 26)
+        self.font_size_combo.activated.connect(self._on_font_size_activated)
+        if (sle := self.font_size_combo.lineEdit()) is not None:
+            sle.editingFinished.connect(self._on_font_size_committed)
         f_r1.addWidget(self.font_family_combo)
         f_r1.addWidget(self.font_size_combo)
-        f_r1.addWidget(self._make_action_btn("view.zoom_in", g_font, icon_name="zoom_in", icon_only=True))
-        f_r1.addWidget(self._make_action_btn("view.zoom_out", g_font, icon_name="zoom_out", icon_only=True))
+        btn_grow_font = QToolButton(g_font)
+        btn_grow_font.setObjectName("RibbonIconBtn")
+        btn_grow_font.setText("A+")
+        btn_grow_font.setToolTip(self._t("fmt_grow_font") if self._t("fmt_grow_font") != "fmt_grow_font" else "Increase Font Size")
+        btn_grow_font.setFixedSize(26, 24)
+        btn_grow_font.clicked.connect(lambda: self._step_font_size(1))
+        btn_shrink_font = QToolButton(g_font)
+        btn_shrink_font.setObjectName("RibbonIconBtn")
+        btn_shrink_font.setText("A\u2212")
+        btn_shrink_font.setToolTip(self._t("fmt_shrink_font") if self._t("fmt_shrink_font") != "fmt_shrink_font" else "Decrease Font Size")
+        btn_shrink_font.setFixedSize(26, 24)
+        btn_shrink_font.clicked.connect(lambda: self._step_font_size(-1))
+        f_r1.addWidget(btn_grow_font)
+        f_r1.addWidget(btn_shrink_font)
         font_col.addLayout(f_r1)
 
         f_r2 = QHBoxLayout()
@@ -745,9 +799,14 @@ class SolidSheetsRibbon(QWidget):
         unf = QFont(b_und.font())
         unf.setUnderline(True)
         b_und.setFont(unf)
+        b_str = self._make_action_btn("fmt.strikethrough", g_font, short_text="S", compact_badge=True)
+        stf = QFont(b_str.font())
+        stf.setStrikeOut(True)
+        b_str.setFont(stf)
         f_r2.addWidget(b_bold)
         f_r2.addWidget(b_ital)
         f_r2.addWidget(b_und)
+        f_r2.addWidget(b_str)
 
         self.borders_btn = QToolButton(g_font)
         self.borders_btn.setObjectName("RibbonIconBtn")
@@ -787,14 +846,14 @@ class SolidSheetsRibbon(QWidget):
         gfl.addLayout(font_col)
         hrow.addWidget(g_font)
 
-        # Alignment group: L/C/R + Wrap Text + Merge & Center
+        # Alignment group: Vertical T/M/B + Horizontal L/C/R + Wrap Text + Merge & Center
         g_align, gal = self._make_group(home, "Alignment")
         align_col = QVBoxLayout()
         align_col.setContentsMargins(0, 0, 0, 0)
         align_col.setSpacing(3)
         a_r1 = QHBoxLayout()
         a_r1.setSpacing(2)
-        for aid, short in (("fmt.align_left", "L"), ("fmt.align_center", "C"), ("fmt.align_right", "R")):
+        for aid, short in (("fmt.valign_top", "T"), ("fmt.valign_center", "M"), ("fmt.valign_bottom", "B")):
             a_r1.addWidget(self._make_action_btn(aid, g_align, short_text=short, compact_badge=True))
         self.wrap_btn = QToolButton(g_align)
         self.wrap_btn.setObjectName("RibbonToolBtn")
@@ -806,15 +865,17 @@ class SolidSheetsRibbon(QWidget):
         a_r1.addWidget(self.wrap_btn)
         align_col.addLayout(a_r1)
         a_r2 = QHBoxLayout()
-        a_r2.setSpacing(3)
+        a_r2.setSpacing(2)
+        for aid, short in (("fmt.align_left", "L"), ("fmt.align_center", "C"), ("fmt.align_right", "R")):
+            a_r2.addWidget(self._make_action_btn(aid, g_align, short_text=short, compact_badge=True))
         self.merge_btn = QToolButton(g_align)
         self.merge_btn.setObjectName("RibbonToolBtn")
         self.merge_btn.setText("Merge")
+        self.merge_btn.setCheckable(True)
         self.merge_btn.setFixedHeight(24)
         self.merge_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.merge_btn.clicked.connect(self.mergeToggleRequested.emit)
         a_r2.addWidget(self.merge_btn)
-        a_r2.addWidget(self._make_action_btn("fmt.autofit_col", g_align, small_row=True))
         align_col.addLayout(a_r2)
         gal.addLayout(align_col)
         hrow.addWidget(g_align)
@@ -842,20 +903,48 @@ class SolidSheetsRibbon(QWidget):
         for nf_aid, sym in (
             ("fmt.nf_currency", "$"),
             ("fmt.nf_percent", "%"),
-            ("fmt.nf_decimal2", ".00"),
-            ("fmt.nf_integer", "0"),
+            ("fmt.inc_decimals", ".0+"),
+            ("fmt.dec_decimals", ".0-"),
         ):
-            b = self._make_action_btn(nf_aid, g_num, short_text=sym, small_row=True)
-            b.setMinimumWidth(26)
+            b = self._make_action_btn(nf_aid, g_num, short_text=sym, compact_badge=True)
+            b.setMinimumWidth(32)
             n_r2.addWidget(b)
         num_col.addLayout(n_r2)
         gnl.addLayout(num_col)
         hrow.addWidget(g_num)
 
-        # Styles group
+        # Styles group: Conditional Formatting + PivotTable + live-colored Cell Styles gallery
         g_sty, gsl = self._make_group(home, "Styles")
-        gsl.addWidget(self._make_action_btn("fmt.cond_format", g_sty, icon_name="cond_fmt", big=True))
-        gsl.addWidget(self._make_action_btn("insert.pivot_table", g_sty, icon_name="table", big=True))
+        gsl.addWidget(self._make_action_btn("fmt.cond_format", g_sty, icon_name="cond_fmt", short_text="Cond.\nFormat", big=True))
+        gsl.addWidget(self._make_action_btn("insert.pivot_table", g_sty, icon_name="table", short_text="Pivot\nTable", big=True))
+        style_grid = QVBoxLayout()
+        style_grid.setContentsMargins(2, 1, 2, 1)
+        style_grid.setSpacing(3)
+        st_r1 = QHBoxLayout()
+        st_r1.setSpacing(3)
+        st_r2 = QHBoxLayout()
+        st_r2.setSpacing(3)
+        for idx_st, (st_aid, st_lbl, bg_attr, fg_attr) in enumerate(
+            (
+                ("fmt.style_normal", "Normal", "style_normal_bg", "style_normal_fg"),
+                ("fmt.style_good", "Good", "style_good_bg", "style_good_fg"),
+                ("fmt.style_bad", "Bad", "style_bad_bg", "style_bad_fg"),
+                ("fmt.style_neutral", "Neutral", "style_neutral_bg", "style_neutral_fg"),
+            )
+        ):
+            sb = self._make_action_btn(st_aid, g_sty, short_text=st_lbl, small_row=True)
+            sb.setFixedSize(62, 23)
+            bg_c = getattr(self._tokens, bg_attr)
+            fg_c = getattr(self._tokens, fg_attr)
+            sb.setStyleSheet(
+                f"QToolButton {{ background: {bg_c}; color: {fg_c}; "
+                f"border: 1px solid {self._tokens.border}; border-radius: 3px; "
+                f"padding: 1px 4px; font-weight: 600; }}"
+            )
+            (st_r1 if idx_st < 2 else st_r2).addWidget(sb)
+        style_grid.addLayout(st_r1)
+        style_grid.addLayout(st_r2)
+        gsl.addLayout(style_grid)
         hrow.addWidget(g_sty)
 
         # Cells group
@@ -882,105 +971,119 @@ class SolidSheetsRibbon(QWidget):
         edit_stack.addWidget(self._make_action_btn("edit.fill_right", g_ed, icon_name="replace", icon_only=True))
         edit_stack.addWidget(self._make_action_btn("edit.clear_contents", g_ed, icon_name="clear_fmt", icon_only=True))
         ged.addLayout(edit_stack)
-        ged.addWidget(self._make_action_btn("data.custom_sort", g_ed, icon_name="sort_filter", big=True))
+        ged.addWidget(self._make_action_btn("data.custom_sort", g_ed, icon_name="sort_filter", short_text="Sort &\nFilter", big=True))
         ged.addWidget(self._make_action_btn("edit.find", g_ed, icon_name="find", big=True))
         hrow.addWidget(g_ed)
         hrow.addStretch(1)
         self._tab_indices["home"] = self._body_stack.addWidget(self._wrap_tab_scroll(home))
 
-        # 2. Insert (2-row grouped layout)
+        # 2. Insert (grouped layout with 10px captions)
         ins, irow = self._make_page_host()
-        irow.addWidget(self._make_action_btn("insert.pivot_table", ins, icon_name="pivot", big=True))
-        irow.addWidget(self._make_action_btn("insert.sheet_add", ins, icon_name="table", big=True))
-        irow.addWidget(_make_sep(ins))
+        g_tbl, gtl = self._make_group(ins, "Tables")
+        gtl.addWidget(self._make_action_btn("insert.pivot_table", g_tbl, icon_name="pivot", short_text="Pivot\nTable", big=True))
+        gtl.addWidget(self._make_action_btn("insert.sheet_add", g_tbl, icon_name="table", short_text="Add\nSheet", big=True))
+        irow.addWidget(g_tbl)
 
+        g_rc, grcl = self._make_group(ins, "Rows & Columns")
         rc_col = QVBoxLayout()
         rc_col.setContentsMargins(0, 0, 0, 0)
         rc_col.setSpacing(1)
-        rc_col.addWidget(self._make_action_btn("insert.row_above", ins, small_row=True))
-        rc_col.addWidget(self._make_action_btn("insert.row_below", ins, small_row=True))
-        rc_col.addWidget(self._make_action_btn("insert.col_right", ins, small_row=True))
-        irow.addLayout(rc_col)
-        irow.addWidget(_make_sep(ins))
+        rc_col.addWidget(self._make_action_btn("insert.row_above", g_rc, small_row=True))
+        rc_col.addWidget(self._make_action_btn("insert.row_below", g_rc, small_row=True))
+        rc_col.addWidget(self._make_action_btn("insert.col_right", g_rc, small_row=True))
+        grcl.addLayout(rc_col)
+        irow.addWidget(g_rc)
 
-        # Charts: Recommended Charts (big) + 2x3 mini chart icons
+        g_ch, gchl = self._make_group(ins, "Charts")
         self._insert_charts_btn = self._make_big_custom_btn(
-            self._t("charts_menu"), "chart", self.chartsToggleClicked.emit, ins
+            self._t("charts_menu"), "chart", self.chartsToggleClicked.emit, g_ch
         )
-        irow.addWidget(self._insert_charts_btn)
+        gchl.addWidget(self._insert_charts_btn)
         ch_grid = QVBoxLayout()
         ch_grid.setContentsMargins(0, 2, 0, 2)
         ch_grid.setSpacing(4)
         ch_r1 = QHBoxLayout()
         ch_r1.setSpacing(3)
-        ch_r1.addWidget(self._make_action_btn("chart.bar", ins, icon_name="chart", icon_only=True))
-        ch_r1.addWidget(self._make_action_btn("chart.line", ins, icon_name="chart_line", icon_only=True))
-        ch_r1.addWidget(self._make_action_btn("chart.pie", ins, icon_name="chart_pie", icon_only=True))
+        ch_r1.addWidget(self._make_action_btn("chart.bar", g_ch, icon_name="chart", icon_only=True))
+        ch_r1.addWidget(self._make_action_btn("chart.line", g_ch, icon_name="chart_line", icon_only=True))
+        ch_r1.addWidget(self._make_action_btn("chart.pie", g_ch, icon_name="chart_pie", icon_only=True))
         ch_grid.addLayout(ch_r1)
         ch_r2 = QHBoxLayout()
         ch_r2.setSpacing(3)
-        ch_r2.addWidget(self._make_action_btn("chart.point", ins, icon_name="chart_scatter", icon_only=True))
-        ch_r2.addWidget(self._make_action_btn("chart.histogram", ins, icon_name="chart", icon_only=True))
-        ch_r2.addWidget(self._make_action_btn("chart.area", ins, icon_name="sparkline", icon_only=True))
+        ch_r2.addWidget(self._make_action_btn("chart.point", g_ch, icon_name="chart_scatter", icon_only=True))
+        ch_r2.addWidget(self._make_action_btn("chart.histogram", g_ch, icon_name="chart", icon_only=True))
+        ch_r2.addWidget(self._make_action_btn("chart.area", g_ch, icon_name="sparkline", icon_only=True))
         ch_grid.addLayout(ch_r2)
-        irow.addLayout(ch_grid)
-        irow.addWidget(_make_sep(ins))
+        gchl.addLayout(ch_grid)
+        irow.addWidget(g_ch)
 
-        irow.addWidget(self._make_action_btn("insert.sparkline", ins, icon_name="sparkline", big=True))
-        irow.addWidget(self._make_action_btn("tools.stats", ins, icon_name="cond_fmt", big=True))
-        irow.addWidget(_make_sep(ins))
-        irow.addWidget(self._make_action_btn("insert.sheet_duplicate", ins, icon_name="sheet", big=True))
-        irow.addWidget(self._make_action_btn("chart.clear", ins, icon_name="clear_fmt", big=True))
+        g_sp, gspl = self._make_group(ins, "Sparklines")
+        gspl.addWidget(self._make_action_btn("insert.sparkline", g_sp, icon_name="sparkline", big=True))
+        gspl.addWidget(self._make_action_btn("tools.stats", g_sp, icon_name="cond_fmt", big=True))
+        irow.addWidget(g_sp)
+
+        g_sh, gshl = self._make_group(ins, "Sheets")
+        gshl.addWidget(self._make_action_btn("insert.sheet_duplicate", g_sh, icon_name="sheet", big=True))
+        gshl.addWidget(self._make_action_btn("chart.clear", g_sh, icon_name="clear_fmt", big=True))
+        irow.addWidget(g_sh)
         irow.addStretch(1)
         self._tab_indices["insert"] = self._body_stack.addWidget(self._wrap_tab_scroll(ins))
 
         # 3. Draw
         drw, drrow = self._make_page_host()
-        drrow.addWidget(self._make_action_btn("fmt.text_color", drw, icon_name="borders", big=True))
-        drrow.addWidget(self._make_action_btn("fmt.fill_color", drw, icon_name="cond_fmt", big=True))
-        drrow.addWidget(self._make_action_btn("fmt.clear_format", drw, icon_name="clear_fmt", big=True))
-        drrow.addWidget(_make_sep(drw))
-        drrow.addWidget(self._make_action_btn("edit.select_used", drw, icon_name="select_all", big=True))
-        drrow.addWidget(self._make_action_btn("edit.select_all", drw, icon_name="table", big=True))
+        g_dstyle, gdsl = self._make_group(drw, "Styling")
+        gdsl.addWidget(self._make_action_btn("fmt.text_color", g_dstyle, icon_name="borders", big=True))
+        gdsl.addWidget(self._make_action_btn("fmt.fill_color", g_dstyle, icon_name="cond_fmt", big=True))
+        gdsl.addWidget(self._make_action_btn("fmt.clear_format", g_dstyle, icon_name="clear_fmt", big=True))
+        drrow.addWidget(g_dstyle)
+        g_dsel, gdell = self._make_group(drw, "Selection")
+        gdell.addWidget(self._make_action_btn("edit.select_used", g_dsel, icon_name="select_all", big=True))
+        gdell.addWidget(self._make_action_btn("edit.select_all", g_dsel, icon_name="table", big=True))
+        drrow.addWidget(g_dsel)
         drrow.addStretch(1)
         self._tab_indices["draw"] = self._body_stack.addWidget(self._wrap_tab_scroll(drw))
 
         # 4. Page Layout
         pl, plrow = self._make_page_host()
-        plrow.addWidget(self._make_action_btn("view.cycle_theme", pl, icon_name="theme", big=True))
-        plrow.addWidget(_make_sep(pl))
-        plrow.addWidget(
+        g_pt, gptl = self._make_group(pl, "Themes")
+        gptl.addWidget(self._make_action_btn("view.cycle_theme", g_pt, icon_name="theme", big=True))
+        plrow.addWidget(g_pt)
+        g_ps, gpsl = self._make_group(pl, "Page Setup")
+        gpsl.addWidget(
             self._make_action_btn(
-                "file.print_preview", pl, icon_name="print", short_text=self._t("print_action"), big=True
+                "file.print_preview", g_ps, icon_name="print", short_text=self._t("print_action"), big=True
             )
         )
-        plrow.addWidget(self._make_action_btn("file.export_pdf", pl, icon_name="share", big=True))
-        plrow.addWidget(_make_sep(pl))
+        gpsl.addWidget(self._make_action_btn("file.export_pdf", g_ps, icon_name="share", big=True))
+        plrow.addWidget(g_ps)
+        g_pf, gpfl = self._make_group(pl, "Scale to Fit")
         pl_col = QVBoxLayout()
         pl_col.setSpacing(3)
-        pl_col.addWidget(self._make_action_btn("fmt.autofit_col", pl, small_row=True))
-        pl_col.addWidget(self._make_action_btn("fmt.autofit_row", pl, small_row=True))
-        plrow.addLayout(pl_col)
-        plrow.addWidget(_make_sep(pl))
-        plrow.addWidget(self._make_action_btn("view.freeze_row", pl, icon_name="sheet", big=True))
-        plrow.addWidget(self._make_action_btn("view.freeze_col", pl, icon_name="table", big=True))
+        pl_col.addWidget(self._make_action_btn("fmt.autofit_col", g_pf, small_row=True))
+        pl_col.addWidget(self._make_action_btn("fmt.autofit_row", g_pf, small_row=True))
+        gpfl.addLayout(pl_col)
+        plrow.addWidget(g_pf)
+        g_po, gpol = self._make_group(pl, "Sheet Options")
+        gpol.addWidget(self._make_action_btn("view.freeze_row", g_po, icon_name="sheet", big=True))
+        gpol.addWidget(self._make_action_btn("view.freeze_col", g_po, icon_name="table", big=True))
+        plrow.addWidget(g_po)
         plrow.addStretch(1)
         self._tab_indices["page_layout"] = self._body_stack.addWidget(self._wrap_tab_scroll(pl))
 
         # 5. Formulas
         frm, frow = self._make_page_host()
+        g_fl, gfll = self._make_group(frm, "Function Library")
         self._fx_btn = self._make_big_custom_btn(
-            "fx", "autosum", self.fxPopupRequested.emit, frm
+            "fx", "autosum", self.fxPopupRequested.emit, g_fl
         )
         self._fx_btn.setToolTip(self._t("fx_tooltip"))
         self._fx_btn.setAccessibleName(self._t("fx_tooltip"))
-        frow.addWidget(self._fx_btn)
-        frow.addWidget(
+        gfll.addWidget(self._fx_btn)
+        gfll.addWidget(
             self._make_big_custom_btn(
-                "SUM", "autosum", lambda: self.formulaPresetRequested.emit("SUM"), frm
+                "SUM", "autosum", lambda: self.formulaPresetRequested.emit("SUM"), g_fl
             )
         )
-        frow.addWidget(_make_sep(frm))
         fx_col = QVBoxLayout()
         fx_col.setSpacing(4)
         fx_r1 = QHBoxLayout()
@@ -988,7 +1091,7 @@ class SolidSheetsRibbon(QWidget):
         for fn_name in ("AVERAGE", "COUNT", "MIN", "MAX", "IF"):
             fx_r1.addWidget(
                 self._make_custom_btn(
-                    fn_name, f"={fn_name}()", lambda _c=False, f=fn_name: self.formulaPresetRequested.emit(f), frm
+                    fn_name, f"={fn_name}()", lambda _c=False, f=fn_name: self.formulaPresetRequested.emit(f), g_fl
                 )
             )
         fx_r2 = QHBoxLayout()
@@ -996,75 +1099,101 @@ class SolidSheetsRibbon(QWidget):
         for fn_name in ("XLOOKUP", "SUMIFS", "UNIQUE", "FILTER", "ROUND"):
             fx_r2.addWidget(
                 self._make_custom_btn(
-                    fn_name, f"={fn_name}()", lambda _c=False, f=fn_name: self.formulaPresetRequested.emit(f), frm
+                    fn_name, f"={fn_name}()", lambda _c=False, f=fn_name: self.formulaPresetRequested.emit(f), g_fl
                 )
             )
         fx_col.addLayout(fx_r1)
         fx_col.addLayout(fx_r2)
-        frow.addLayout(fx_col)
-        frow.addWidget(_make_sep(frm))
-        frow.addWidget(self._make_action_btn("tools.recalculate", frm, icon_name="recalc", big=True))
+        gfll.addLayout(fx_col)
+        frow.addWidget(g_fl)
+
+        g_calc, gcalcl = self._make_group(frm, "Calculation")
+        gcalcl.addWidget(self._make_action_btn("tools.recalculate", g_calc, icon_name="recalc", big=True))
+        gcalcl.addWidget(self._make_action_btn("view.show_formulas", g_calc, icon_name="devtools", short_text="Show\nFormulas", big=True))
         calc_col = QVBoxLayout()
         calc_col.setSpacing(3)
-        calc_col.addWidget(self._make_action_btn("edit.fill_down", frm, small_row=True))
-        calc_col.addWidget(self._make_action_btn("edit.fill_right", frm, small_row=True))
-        frow.addLayout(calc_col)
+        calc_col.addWidget(self._make_action_btn("edit.fill_down", g_calc, small_row=True))
+        calc_col.addWidget(self._make_action_btn("edit.fill_right", g_calc, small_row=True))
+        gcalcl.addLayout(calc_col)
+        frow.addWidget(g_calc)
         frow.addStretch(1)
         self._tab_indices["formulas"] = self._body_stack.addWidget(self._wrap_tab_scroll(frm))
 
         # 6. Data
         dat, drow = self._make_page_host()
-        drow.addWidget(self._make_action_btn("data.custom_sort", dat, icon_name="sort_filter", big=True))
-        drow.addWidget(self._make_action_btn("data.validation", dat, icon_name="cond_fmt", big=True))
-        drow.addWidget(self._make_action_btn("tools.stats", dat, icon_name="chart", big=True))
-        drow.addWidget(_make_sep(dat))
+        g_sf, gsfl = self._make_group(dat, "Sort & Filter")
+        gsfl.addWidget(self._make_action_btn("data.custom_sort", g_sf, icon_name="sort_filter", big=True))
+        drow.addWidget(g_sf)
+        g_dt, gdtl = self._make_group(dat, "Data Tools")
+        gdtl.addWidget(self._make_action_btn("data.validation", g_dt, icon_name="cond_fmt", big=True))
+        gdtl.addWidget(self._make_action_btn("tools.stats", g_dt, icon_name="chart", big=True))
         d_col = QVBoxLayout()
         d_col.setSpacing(3)
-        d_col.addWidget(self._make_action_btn("edit.paste_values", dat, small_row=True))
-        d_col.addWidget(self._make_action_btn("edit.clear_contents", dat, small_row=True))
-        drow.addLayout(d_col)
-        drow.addWidget(self._make_action_btn("edit.select_used", dat, icon_name="select_all", big=True))
+        d_col.addWidget(self._make_action_btn("edit.paste_values", g_dt, small_row=True))
+        d_col.addWidget(self._make_action_btn("edit.clear_contents", g_dt, small_row=True))
+        gdtl.addLayout(d_col)
+        gdtl.addWidget(self._make_action_btn("edit.select_used", g_dt, icon_name="select_all", big=True))
+        drow.addWidget(g_dt)
         drow.addStretch(1)
         self._tab_indices["data"] = self._body_stack.addWidget(self._wrap_tab_scroll(dat))
 
         # 7. Review
         rev, rrow = self._make_page_host()
-        rrow.addWidget(self._make_action_btn("edit.find", rev, icon_name="find", big=True))
-        rrow.addWidget(self._make_action_btn("edit.replace", rev, icon_name="replace", big=True))
-        rrow.addWidget(self._make_action_btn("edit.goto", rev, icon_name="goto", big=True))
-        rrow.addWidget(_make_sep(rev))
-        rrow.addWidget(self._make_action_btn("help.guide", rev, icon_name="help", big=True))
-        rrow.addWidget(self._make_action_btn("help.shortcuts", rev, icon_name="devtools", big=True))
-        rrow.addWidget(self._make_action_btn("help.about", rev, icon_name="info", big=True))
+        g_pf2, gpf2l = self._make_group(rev, "Proofing")
+        gpf2l.addWidget(self._make_action_btn("edit.find", g_pf2, icon_name="find", big=True))
+        gpf2l.addWidget(self._make_action_btn("edit.replace", g_pf2, icon_name="replace", big=True))
+        gpf2l.addWidget(self._make_action_btn("edit.goto", g_pf2, icon_name="goto", big=True))
+        rrow.addWidget(g_pf2)
+        g_note, gnotel = self._make_group(rev, "Notes & Protect")
+        gnotel.addWidget(self._make_action_btn("review.cell_note", g_note, icon_name="sheet", short_text="Cell\nNote", big=True))
+        gnotel.addWidget(self._make_action_btn("review.protect_sheet", g_note, icon_name="settings", short_text="Protect\nSheet", big=True))
+        rrow.addWidget(g_note)
         rrow.addStretch(1)
         self._tab_indices["review"] = self._body_stack.addWidget(self._wrap_tab_scroll(rev))
 
         # 8. View
         vw, vrow = self._make_page_host()
-        vrow.addWidget(self._make_action_btn("view.freeze_row", vw, icon_name="sheet", big=True))
-        vrow.addWidget(self._make_action_btn("view.freeze_col", vw, icon_name="table", big=True))
-        vrow.addWidget(_make_sep(vw))
-        vrow.addWidget(self._make_action_btn("view.zoom_in", vw, icon_name="zoom_in", big=True))
-        vrow.addWidget(self._make_action_btn("view.zoom_out", vw, icon_name="zoom_out", big=True))
-        vrow.addWidget(_make_sep(vw))
-        vrow.addWidget(self._make_action_btn("view.toggle_dock", vw, icon_name="chart", big=True))
-        vrow.addWidget(self._make_action_btn("view.cycle_theme", vw, icon_name="theme", big=True))
-        vrow.addWidget(self._make_action_btn("tools.settings", vw, icon_name="settings", big=True))
+        g_vw, gvwl = self._make_group(vw, "Window")
+        gvwl.addWidget(self._make_action_btn("view.freeze_panes", g_vw, icon_name="table", short_text="Freeze\nPanes", big=True))
+        gvwl.addWidget(self._make_action_btn("view.freeze_row", g_vw, icon_name="sheet", big=True))
+        gvwl.addWidget(self._make_action_btn("view.freeze_col", g_vw, icon_name="table", big=True))
+        gvwl.addWidget(self._make_action_btn("view.unfreeze_panes", g_vw, icon_name="clear_fmt", short_text="Unfreeze", big=True))
+        vrow.addWidget(g_vw)
+        g_vz, gvzl = self._make_group(vw, "Zoom")
+        gvzl.addWidget(self._make_action_btn("view.zoom_in", g_vz, icon_name="zoom_in", big=True))
+        gvzl.addWidget(self._make_action_btn("view.zoom_out", g_vz, icon_name="zoom_out", big=True))
+        vrow.addWidget(g_vz)
+        g_va, gval = self._make_group(vw, "Appearance")
+        gval.addWidget(self._make_action_btn("view.toggle_dock", g_va, icon_name="chart", big=True))
+        gval.addWidget(self._make_action_btn("view.cycle_theme", g_va, icon_name="theme", big=True))
+        vrow.addWidget(g_va)
         vrow.addStretch(1)
         self._tab_indices["view"] = self._body_stack.addWidget(self._wrap_tab_scroll(vw))
 
         # 9. Automate
         aut, arow = self._make_page_host()
-        arow.addWidget(self._make_action_btn("tools.command_palette", aut, icon_name="devtools", big=True))
-        arow.addWidget(self._make_action_btn("tools.recalculate", aut, icon_name="recalc", big=True))
-        arow.addWidget(_make_sep(aut))
-        arow.addWidget(self._make_action_btn("tools.settings", aut, icon_name="settings", big=True))
+        g_ac, gacl = self._make_group(aut, "Commands")
+        gacl.addWidget(self._make_action_btn("tools.command_palette", g_ac, icon_name="devtools", big=True))
+        gacl.addWidget(self._make_action_btn("tools.recalculate", g_ac, icon_name="recalc", big=True))
+        arow.addWidget(g_ac)
+        g_ab, gabl = self._make_group(aut, "Connect")
         self._automate_bridge_btn = self._make_big_custom_btn(
-            self._t("bridge_name"), "share", self.optionsClicked.emit, aut
+            self._t("bridge_name"), "share", self.meshraniumOptionsClicked.emit, g_ab
         )
-        arow.addWidget(self._automate_bridge_btn)
+        gabl.addWidget(self._automate_bridge_btn)
+        arow.addWidget(g_ab)
         arow.addStretch(1)
         self._tab_indices["automate"] = self._body_stack.addWidget(self._wrap_tab_scroll(aut))
+
+        # 10. Help (dedicated final tab matching SolidWriting)
+        hlp, hlprow = self._make_page_host()
+        g_hlp, ghlpl = self._make_group(hlp, "Help & Tools")
+        ghlpl.addWidget(self._make_action_btn("help.guide", g_hlp, icon_name="help", big=True))
+        ghlpl.addWidget(self._make_action_btn("help.shortcuts", g_hlp, icon_name="devtools", big=True))
+        ghlpl.addWidget(self._make_action_btn("help.about", g_hlp, icon_name="info", big=True))
+        hlprow.addWidget(g_hlp)
+        hlprow.addStretch(1)
+        self._tab_indices["help"] = self._body_stack.addWidget(self._wrap_tab_scroll(hlp))
 
     def _populate_number_formats(self) -> None:
         current = self.num_fmt_combo.currentData()
@@ -1081,7 +1210,7 @@ class SolidSheetsRibbon(QWidget):
         if btn is None or btn.width() <= 0:
             return QRect()
         geo = btn.geometry()
-        return QRect(geo.x() + 6, geo.bottom() - 1, max(14, geo.width() - 12), 2)
+        return QRect(geo.x() + 4, geo.bottom() - 2, max(16, geo.width() - 8), 3)
 
     def _on_indicator_tick(self, value: object) -> None:
         t = float(value) if isinstance(value, (int, float)) else 1.0
@@ -1206,6 +1335,30 @@ class SolidSheetsRibbon(QWidget):
         density: str = "auto",
     ) -> None:
         self._mobile = bool(mobile)
+        touch_active = bool(mobile or touch)
+        if hasattr(self, "font_family_combo") and hasattr(self.font_family_combo, "set_touch_mode"):
+            self.font_family_combo.set_touch_mode(touch_active)
+        for combo in (getattr(self, "font_size_combo", None), getattr(self, "num_fmt_combo", None)):
+            if isinstance(combo, QComboBox):
+                flt = self._touch_combo_filters.get(combo)
+                le = combo.lineEdit()
+                if touch_active:
+                    if flt is None:
+                        flt = _TouchComboPopupFilter(combo)
+                        self._touch_combo_filters[combo] = flt
+                    combo.removeEventFilter(flt)
+                    combo.installEventFilter(flt)
+                    if le is not None:
+                        le.setReadOnly(True)
+                        le.removeEventFilter(flt)
+                        le.installEventFilter(flt)
+                else:
+                    if flt is not None:
+                        combo.removeEventFilter(flt)
+                    if le is not None:
+                        le.setReadOnly(False)
+                        if flt is not None:
+                            le.removeEventFilter(flt)
         self._touch_mode = bool(touch)
         self._mobile_density = density if density in ("auto", "compact", "normal") else "auto"
         self.mobile_header.setVisible(self._mobile)
@@ -1224,9 +1377,8 @@ class SolidSheetsRibbon(QWidget):
         self._tab_scroll.setFixedHeight(tab_h)
         for btn in self._tab_btns.values():
             btn.setFixedHeight(tab_h)
-        h_pol = Qt.ScrollBarPolicy.ScrollBarAlwaysOff if self._touch_mode else Qt.ScrollBarPolicy.ScrollBarAsNeeded
         for sc in self._body_scrolls:
-            sc.setHorizontalScrollBarPolicy(h_pol)
+            sc.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         if not self._collapsed:
             self._body_container.setFixedHeight(self._target_body_height())
         self._tab_indicator.hide()
@@ -1240,39 +1392,119 @@ class SolidSheetsRibbon(QWidget):
     def set_animations_enabled(self, enabled: bool) -> None:
         self._animations_enabled = bool(enabled)
 
-    def sync_from_cell(self, fmt: CellFormat) -> None:
-        self._registry.get("fmt.bold").setChecked(fmt.bold)
-        self._registry.get("fmt.italic").setChecked(fmt.italic)
-        self._registry.get("fmt.underline").setChecked(fmt.underline)
+    def _on_font_family_activated(self, index: int) -> None:
+        if index < 0:
+            return
+        fam = str(self.font_family_combo.itemData(index, Qt.ItemDataRole.UserRole) or self.font_family_combo.itemText(index)).strip()
+        if fam and fam not in (self._t("font_theme_fonts"), self._t("font_all_fonts"), "Theme Fonts", "All Fonts"):
+            self.fontFamilyChanged.emit(fam)
+
+    def _on_font_family_committed(self) -> None:
+        fam = self.font_family_combo.currentText().strip()
+        if fam and fam not in (self._t("font_theme_fonts"), self._t("font_all_fonts"), "Theme Fonts", "All Fonts"):
+            self.fontFamilyChanged.emit(fam)
+
+    def _on_font_size_activated(self, index: int) -> None:
+        if index < 0:
+            return
+        self._emit_font_size_text(self.font_size_combo.itemText(index))
+
+    def _on_font_size_committed(self) -> None:
+        self._emit_font_size_text(self.font_size_combo.currentText())
+
+    def _emit_font_size_text(self, raw: str) -> None:
+        txt = raw.strip().replace(",", ".")
+        try:
+            val = float(txt)
+        except ValueError:
+            return
+        if 4.0 <= val <= 400.0:
+            self.fontSizeChanged.emit(val)
+
+    def _step_font_size(self, delta: int) -> None:
+        sizes = [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 36, 48, 72]
+        raw = self.font_size_combo.currentText().strip()
+        try:
+            cur = float(raw)
+        except ValueError:
+            cur = 10.0
+        if delta > 0:
+            nxt = next((s for s in sizes if s > cur), min(72.0, cur + 2.0))
+        else:
+            nxt = next((s for s in reversed(sizes) if s < cur), max(6.0, cur - 1.0))
+        label = str(int(nxt) if float(nxt).is_integer() else nxt)
+        self.font_size_combo.blockSignals(True)
+        self.font_size_combo.setCurrentText(label)
+        self.font_size_combo.blockSignals(False)
+        self.fontSizeChanged.emit(float(nxt))
+
+    def sync_from_cell(
+        self,
+        fmt: CellFormat,
+        *,
+        default_font_family: str = "Carlito",
+        default_font_size: float = 10.0,
+        is_merged: bool = False,
+    ) -> None:
+        self._registry.get("fmt.bold").setChecked(bool(fmt.bold))
+        self._registry.get("fmt.italic").setChecked(bool(fmt.italic))
+        self._registry.get("fmt.underline").setChecked(bool(fmt.underline))
+        self._registry.get("fmt.strikethrough").setChecked(bool(fmt.strikethrough))
+        self._registry.get("fmt.align_left").setChecked(fmt.align == "left")
+        self._registry.get("fmt.align_center").setChecked(fmt.align == "center")
+        self._registry.get("fmt.align_right").setChecked(fmt.align == "right")
+        self._registry.get("fmt.valign_top").setChecked(fmt.v_align == "top")
+        self._registry.get("fmt.valign_center").setChecked(fmt.v_align == "center")
+        self._registry.get("fmt.valign_bottom").setChecked(fmt.v_align == "bottom")
+        self._registry.get("fmt.nf_currency").setChecked(fmt.number_format == "currency")
+        self._registry.get("fmt.nf_percent").setChecked(fmt.number_format == "percent")
+
         self.wrap_btn.blockSignals(True)
-        self.wrap_btn.setChecked(fmt.wrap_text)
+        self.wrap_btn.setChecked(bool(fmt.wrap_text))
         self.wrap_btn.blockSignals(False)
-        if fmt.font_family:
-            self.font_family_combo.blockSignals(True)
-            fi = self.font_family_combo.findText(fmt.font_family)
-            if fi >= 0:
-                self.font_family_combo.setCurrentIndex(fi)
-            self.font_family_combo.blockSignals(False)
-        if fmt.font_size:
-            self.font_size_combo.blockSignals(True)
-            si = self.font_size_combo.findText(str(int(round(fmt.font_size))))
-            if si >= 0:
-                self.font_size_combo.setCurrentIndex(si)
-            self.font_size_combo.blockSignals(False)
+        self.merge_btn.blockSignals(True)
+        self.merge_btn.setChecked(bool(is_merged))
+        self.merge_btn.blockSignals(False)
+
+        target_fam = fmt.font_family or default_font_family or "Carlito"
+        self.font_family_combo.blockSignals(True)
+        fi = (
+            self.font_family_combo.find_font_index(target_fam)
+            if hasattr(self.font_family_combo, "find_font_index")
+            else self.font_family_combo.findText(target_fam)
+        )
+        if fi >= 0:
+            self.font_family_combo.setCurrentIndex(fi)
+        if (fle := self.font_family_combo.lineEdit()) is not None:
+            fle.setText(target_fam)
+        self.font_family_combo.blockSignals(False)
+
+        target_sz = fmt.font_size if fmt.font_size is not None else default_font_size
+        sz_label = str(int(target_sz)) if float(target_sz).is_integer() else f"{float(target_sz):g}"
+        self.font_size_combo.blockSignals(True)
+        si = self.font_size_combo.findText(sz_label)
+        if si >= 0:
+            self.font_size_combo.setCurrentIndex(si)
+        if (sle := self.font_size_combo.lineEdit()) is not None:
+            sle.setText(sz_label)
+        self.font_size_combo.blockSignals(False)
+
         idx = self.num_fmt_combo.findData(fmt.number_format)
-        if idx >= 0:
-            self.num_fmt_combo.blockSignals(True)
-            self.num_fmt_combo.setCurrentIndex(idx)
-            self.num_fmt_combo.blockSignals(False)
-        if fmt.fg_color:
-            self.fg_swatch.set_color(fmt.fg_color)
-        if fmt.bg_color:
-            self.bg_swatch.set_color(fmt.bg_color)
+        if idx < 0:
+            idx = max(0, self.num_fmt_combo.findData("general"))
+        self.num_fmt_combo.blockSignals(True)
+        self.num_fmt_combo.setCurrentIndex(idx)
+        self.num_fmt_combo.blockSignals(False)
+
+        self.fg_swatch.set_color(fmt.fg_color)
+        self.bg_swatch.set_color(fmt.bg_color)
 
     def set_tokens(self, tokens: ThemeTokens) -> None:
         self._tokens = tokens
         self.fg_swatch.set_tokens(tokens)
         self.bg_swatch.set_tokens(tokens)
+        if hasattr(self.font_family_combo, "apply_theme"):
+            self.font_family_combo.apply_theme(tokens)
         self.collapse_btn.setIcon(chevron_icon(tokens.text, up=not self._collapsed, size=11))
         self.mobile_more_btn.setIcon(more_vert_icon(tokens.text, 18))
         self.mobile_cmd_btn.setIcon(line_icon("devtools", tokens.text, 18))
@@ -1325,6 +1557,9 @@ class SolidSheetsRibbon(QWidget):
             btn.setAccessibleName(act.text().replace("&", "").rstrip("."))
         self.fg_swatch.retranslate(translator("fmt_text_color"), translator)
         self.bg_swatch.retranslate(translator("fmt_fill_color"), translator)
+        if hasattr(self.font_family_combo, "populate_fonts"):
+            self.font_family_combo._t = translator
+            self.font_family_combo.populate_fonts()
         self._fx_btn.setToolTip(translator("fx_tooltip"))
         self._fx_btn.setAccessibleName(translator("fx_tooltip"))
         self.num_fmt_combo.setToolTip(translator("fmt_number_format"))

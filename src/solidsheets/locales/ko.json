@@ -1,4 +1,10 @@
 {
+  "font_theme_fonts": "Theme Fonts",
+  "font_all_fonts": "All Fonts",
+  "font_headings_badge": "(Headings)",
+  "font_body_badge": "(Body)",
+  "fmt_grow_font": "Increase Font Size",
+  "fmt_shrink_font": "Decrease Font Size",
   "about": "정보",
   "about_copy_sysinfo": "Copy System Info",
   "about_description": "데스크톱 및 모바일 스프레드시트 편집기.",
@@ -479,5 +485,21 @@
   "view_mode_page_break": "페이지 나누기 미리 보기",
   "sheet_prev": "이전 시트",
   "sheet_next": "다음 시트",
-  "sheet_list": "모든 시트"
+  "sheet_list": "모든 시트",
+  "freeze_panes": "Freeze Panes",
+  "unfreeze_panes": "Unfreeze Panes",
+  "show_formulas": "Show Formulas",
+  "format_painter": "Format Painter",
+  "fmt_strikethrough": "Strikethrough",
+  "fmt_valign_top": "Align Top",
+  "fmt_valign_center": "Align Middle",
+  "fmt_valign_bottom": "Align Bottom",
+  "fmt_inc_decimals": "Increase Decimal",
+  "fmt_dec_decimals": "Decrease Decimal",
+  "style_normal": "Normal",
+  "style_good": "Good",
+  "style_bad": "Bad",
+  "style_neutral": "Neutral",
+  "cell_note": "Cell Note",
+  "protect_sheet": "Protect Sheet"
 }

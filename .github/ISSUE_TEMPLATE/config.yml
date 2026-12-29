@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability report
+    url: https://github.com/berkaygediz/SolidSheets/security/advisories/new
+    about: Report security issues privately via GitHub Security Advisories.
+  - name: Support & Documentation
+    url: https://github.com/berkaygediz/SolidSheets/blob/main/SUPPORT.md
+    about: Check support resources before filing a new issue.

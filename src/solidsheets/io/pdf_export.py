@@ -144,16 +144,28 @@ def _draw_single_page(
             x += w
         y += header_h
 
+    merged_lookup: dict[tuple[int, int], tuple[int, int, int, int]] = {}
+    for mr in getattr(sheet, "merged_ranges", ()):
+        nm = mr.normalized()
+        for rr in range(nm.top, nm.bottom + 1):
+            for cc in range(nm.left, nm.right + 1):
+                merged_lookup[(rr, cc)] = (nm.top, nm.left, nm.bottom, nm.right)
+    hidden_rows = getattr(sheet, "hidden_rows", set())
+    hidden_cols = getattr(sheet, "hidden_cols", set())
+
     for r in range(r_start, r_end):
+        if r in hidden_rows:
+            continue
+        cur_row_h = max(row_h, int(sheet.row_heights.get(r, row_h))) if getattr(sheet, "row_heights", None) else row_h
         x = margin
         if show_headers:
             painter.setFont(bold_font)
-            painter.fillRect(QRectF(x, y, gutter_w, row_h), QColor(hdr_bg))
+            painter.fillRect(QRectF(x, y, gutter_w, cur_row_h), QColor(hdr_bg))
             painter.setPen(border_pen)
-            painter.drawRect(QRectF(x, y, gutter_w, row_h))
+            painter.drawRect(QRectF(x, y, gutter_w, cur_row_h))
             painter.setPen(QColor(hdr_fg))
             painter.drawText(
-                QRectF(x + pad_x // 2, y, gutter_w - pad_x, row_h),
+                QRectF(x + pad_x // 2, y, gutter_w - pad_x, cur_row_h),
                 Qt.AlignmentFlag.AlignCenter,
                 str(r + 1),
             )
@@ -161,19 +173,42 @@ def _draw_single_page(
 
         for c in range(c_start, c_end):
             w = col_widths[c]
+            if c in hidden_cols:
+                continue
+            span_info = merged_lookup.get((r, c))
+            if span_info is not None and (span_info[0] != r or span_info[1] != c):
+                x += w
+                continue
+            cell_w = float(w)
+            cell_h = float(cur_row_h)
+            if span_info is not None:
+                m_top, m_left, m_bot, m_right = span_info
+                cell_w = float(sum(col_widths[cc] for cc in range(m_left, min(c_end, m_right + 1)) if cc not in hidden_cols))
+                cell_h = float(
+                    sum(
+                        max(row_h, int(sheet.row_heights.get(rr, row_h))) if getattr(sheet, "row_heights", None) else row_h
+                        for rr in range(m_top, min(r_end, m_bot + 1))
+                        if rr not in hidden_rows
+                    )
+                )
             fmt = sheet.format_at(r, c)
             bg = QColor(fmt.bg_color) if fmt.bg_color else QColor(paper_bg)
-            painter.fillRect(QRectF(x, y, w, row_h), bg)
+            painter.fillRect(QRectF(x, y, cell_w, cell_h), bg)
             if show_gridlines:
                 painter.setPen(border_pen)
-                painter.drawRect(QRectF(x, y, w, row_h))
+                painter.drawRect(QRectF(x, y, cell_w, cell_h))
 
             text = sheet.display_at(r, c)
             if text:
-                font = QFont(base_font)
+                font = QFont(fmt.font_family or base_font.family())
+                if fmt.font_size:
+                    font.setPointSizeF(max(6.0, float(fmt.font_size) * 0.85))
+                else:
+                    font.setPointSizeF(base_font.pointSizeF())
                 font.setBold(fmt.bold)
                 font.setItalic(fmt.italic)
                 font.setUnderline(fmt.underline)
+                font.setStrikeOut(getattr(fmt, "strikethrough", False))
                 painter.setFont(font)
                 fg = QColor(err_col) if sheet.error_at(r, c) else QColor(fmt.fg_color or ink)
                 painter.setPen(fg)
@@ -185,12 +220,19 @@ def _draw_single_page(
                     if align_name == "center"
                     else Qt.AlignmentFlag.AlignLeft
                 ) | Qt.AlignmentFlag.AlignVCenter
-                elided = QFontMetricsF(font, device).elidedText(
-                    text, Qt.TextElideMode.ElideRight, max(10.0, float(w - 2 * pad_x))
-                )
-                painter.drawText(QRectF(x + pad_x, y, w - 2 * pad_x, row_h), qt_align, elided)
+                if fmt.wrap_text:
+                    painter.drawText(
+                        QRectF(x + pad_x, y, max(10.0, cell_w - 2 * pad_x), cell_h),
+                        qt_align | Qt.TextFlag.TextWordWrap,
+                        text,
+                    )
+                else:
+                    elided = QFontMetricsF(font, device).elidedText(
+                        text, Qt.TextElideMode.ElideRight, max(10.0, cell_w - 2 * pad_x)
+                    )
+                    painter.drawText(QRectF(x + pad_x, y, cell_w - 2 * pad_x, cell_h), qt_align, elided)
             x += w
-        y += row_h
+        y += cur_row_h
 
     painter.setFont(base_font)
     painter.setPen(QColor(sub))

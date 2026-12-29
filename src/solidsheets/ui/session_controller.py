@@ -25,7 +25,6 @@ from solidsheets.ui.dialogs import (
     show_bridge_history_dialog,
 )
 from solidsheets.ui.find_replace import FindReplaceDialog
-from solidsheets.ui.settings_dialog import SettingsDialog
 from solidsheets.ui.settings_store import load_app_settings, save_app_settings
 from solidsheets.ui.stats_dialog import StatsDialog
 from solidsheets.ui.theme import (
@@ -127,25 +126,14 @@ class SessionController:
         if hasattr(win, "responsive"):
             win.responsive.update_for_width(win.width())
 
-    def open_settings_dialog(self) -> None:
+    def open_settings_dialog(self, category: str | None = None) -> None:
+        """Open the unified Backstage Options page (optionally focused on `category`)."""
         win = self._win
-        dlg = SettingsDialog(
-            win.app_settings,
-            win.t,
-            win.bridge.endpoint,
-            lambda: (win.bridge_history.clear(), self.refresh_bridge_badge()),
-            mcp_endpoint=win.live_mcp.endpoint if hasattr(win, "live_mcp") else "",
-            on_view_bridge_history=self.show_bridge_history,
-            parent=win,
-        )
-        def _on_dlg_applied(new_s: AppSettings) -> None:
-            self.apply_settings(new_s)
-            dlg.set_tokens(win._tokens)
-            dlg.retranslate(win.t)
-            dlg.set_bridge_listening(bool(getattr(win.bridge, "is_running", lambda: False)()))
-
-        dlg.settingsApplied.connect(_on_dlg_applied)
-        dlg.exec()
+        win.open_start_screen("options")
+        if category and hasattr(win.start_screen, "settings_view"):
+            sv = win.start_screen.settings_view
+            if hasattr(sv, "_select_category"):
+                sv._select_category(category)
 
     def open_stats_dialog(self) -> None:
         win = self._win
@@ -181,9 +169,6 @@ class SessionController:
         win = self._win
         win.formula_engine.recalculate_document()
         win.sheet_model.clear_view_cache()
-        win.sheet_model.apply_command_result(
-            win.document.active_sheet and None  # triggers layout/data refresh below
-        )
         if win.sheet_model.rowCount() > 0 and win.sheet_model.columnCount() > 0:
             win.sheet_model.dataChanged.emit(
                 win.sheet_model.index(0, 0),
@@ -191,6 +176,7 @@ class SessionController:
                     win.sheet_model.rowCount() - 1, win.sheet_model.columnCount() - 1
                 ),
             )
+        win.grid.viewport().update()
         win.show_status(win.t("recalculated_msg"), 3000)
 
     def apply_theme(self) -> None:
@@ -478,7 +464,7 @@ class SessionController:
 
     def toggle_bridge(self) -> None:
         win = self._win
-        win.bridge_enabled = win.registry.get("tools.toggle_bridge").isChecked()
+        win.bridge_enabled = not bool(win.bridge_enabled)
         win.app_settings.meshranium_enabled = win.bridge_enabled
         win.bridge.start() if win.bridge_enabled else win.bridge.stop()
         win.settings.setValue("meshraniumEnabled", win.bridge_enabled)
@@ -660,13 +646,22 @@ class SessionController:
                     vals.append(float(v))
         if not vals:
             return False
+        r0, r1 = min(start[0], end[0]), max(start[0], end[0])
+        c0, c1 = min(start[1], end[1]), max(start[1], end[1])
         win.sheet_model.set_cell_visual(
-            loc[0], loc[1], SparklineSpec(values=tuple(vals), kind=kind)  # type: ignore[arg-type]
+            loc[0],
+            loc[1],
+            SparklineSpec(
+                values=tuple(vals),
+                kind=kind,  # type: ignore[arg-type]
+                source_range=(r0, c0, r1, c1),
+            ),
         )
         return True
 
     def open_custom_sort_dialog(self) -> int:
-        from solidsheets.ui.sort_dialog import CustomSortDialog, apply_multi_sort
+        from solidsheets.core.commands import SetCells
+        from solidsheets.ui.sort_dialog import CustomSortDialog, _cell_sort_key
 
         win = self._win
         sh = win.document.active_sheet
@@ -680,11 +675,28 @@ class SessionController:
         dlg = CustomSortDialog(headers, win)
         if dlg.exec() != CustomSortDialog.DialogCode.Accepted:
             return 0
-        count = apply_multi_sort(sh, dlg.levels(), has_header=dlg.has_header())
-        if count:
-            win.sheet_model.clear_view_cache()
-            win.grid.viewport().update()
-        return count
+        levels = dlg.levels()
+        start_r = 1 if dlg.has_header() else 0
+        if not levels or used_r <= start_r + 1:
+            return 0
+        row_indices = list(range(start_r, used_r))
+        snapshots = {r: [sh.get(r, c) for c in range(used_c)] for r in row_indices}
+        for lvl in reversed(levels):
+            if 0 <= lvl.col < used_c:
+                row_indices.sort(
+                    key=lambda r, col=lvl.col: _cell_sort_key(snapshots[r][col].value),
+                    reverse=not lvl.ascending,
+                )
+        edits = [
+            (dest_r, c, cell)
+            for dest_r, src_r in enumerate(row_indices, start=start_r)
+            for c, cell in enumerate(snapshots[src_r])
+        ]
+        if edits:
+            res = win.document.apply(SetCells(win.document.active_index, edits))
+            win.sheet_model.apply_command_result(res)
+            win._on_document_mutated()
+        return len(row_indices)
 
     def open_data_validation_dialog(self) -> object | None:
         from solidsheets.ui.pivot_pane import DataValidationDialog

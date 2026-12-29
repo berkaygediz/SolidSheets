@@ -45,7 +45,7 @@ jobs:
 
       - name: Install unified-libs and dependencies
         run: |
-          git clone --depth 1 --branch v2.4.0 https://github.com/berkaygediz/unified-libs.git ../unified-libs
+          git clone --depth 1 --branch v2.4.1 https://github.com/berkaygediz/unified-libs.git ../unified-libs
           python -m pip install --upgrade pip
           python -m pip install -e ../unified-libs
           python -m pip install -e ".[dev]"
@@ -96,7 +96,7 @@ jobs:
 
       - name: Install unified-libs and dependencies
         run: |
-          git clone --depth 1 --branch v2.4.0 https://github.com/berkaygediz/unified-libs.git ../unified-libs
+          git clone --depth 1 --branch v2.4.1 https://github.com/berkaygediz/unified-libs.git ../unified-libs
           python -m pip install --upgrade pip
           python -m pip install -e ../unified-libs
           python -m pip install -e ".[dev]"
@@ -143,7 +143,7 @@ jobs:
             libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 \
             libxcb-shape0 libxcb-xinerama0 libfontconfig1 libdbus-1-3 \
             rpm dpkg-dev flatpak flatpak-builder
-          git clone --depth 1 --branch v2.4.0 https://github.com/berkaygediz/unified-libs.git ../unified-libs
+          git clone --depth 1 --branch v2.4.1 https://github.com/berkaygediz/unified-libs.git ../unified-libs
           python -m pip install --upgrade pip
           python -m pip install -e ../unified-libs
           python -m pip install -e ".[dev]"
@@ -192,7 +192,7 @@ jobs:
 
       - name: Install unified-libs and dependencies
         run: |
-          git clone --depth 1 --branch v2.4.0 https://github.com/berkaygediz/unified-libs.git ../unified-libs
+          git clone --depth 1 --branch v2.4.1 https://github.com/berkaygediz/unified-libs.git ../unified-libs
           python -m pip install --upgrade pip
           python -m pip install -e ../unified-libs
           python -m pip install -e ".[dev]"

@@ -61,6 +61,7 @@ class SparklineSpec:
     kind: Literal["line", "column", "winloss"] = "line"
     color: str = LIGHT.accent
     negative_color: str = LIGHT.danger
+    source_range: tuple[int, int, int, int] | None = None
 
 
 def interpolate_color(c1: QColor, c2: QColor, t: float) -> QColor:

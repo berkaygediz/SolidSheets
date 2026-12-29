@@ -86,6 +86,22 @@ def format_value(value: object, fmt: CellFormat = DEFAULT_FORMAT) -> str:
     if isinstance(value, bool):
         return "TRUE" if value else "FALSE"
 
+    if fmt.custom_num_fmt:
+        num = _as_float(value)
+        if num is not None:
+            custom = fmt.custom_num_fmt
+            if custom.startswith("#,##0.") and set(custom[6:]) == {"0"}:
+                places = len(custom) - 6
+                return f"{num:,.{places}f}"
+            if custom == "#,##0":
+                return f"{round(num):,}"
+            try:
+                from unified_libs.numfmt import format_value as _ul_custom_fmt
+
+                return _ul_custom_fmt(num, custom)
+            except Exception:
+                pass
+
     nf = fmt.number_format
     if nf == "general":
         if isinstance(value, float):
@@ -116,7 +132,12 @@ def format_value(value: object, fmt: CellFormat = DEFAULT_FORMAT) -> str:
             return (_SERIAL_EPOCH_1899 + datetime.timedelta(days=days)).isoformat()
         return str(value)
 
-    return str(value)
+    try:
+        from unified_libs.numfmt import format_value as _ul_format_value
+
+        return _ul_format_value(num, nf)
+    except Exception:
+        return str(value)
 
 
 def resolve_alignment(

@@ -13,7 +13,7 @@ from PySide6.QtGui import QColor, QPainter, QPen
 from solidsheets.core.selection import Rect, cell_to_a1, col_to_letters, letters_to_col
 from solidsheets.ui.theme import ThemeTokens
 
-GLIDE_SECS = 0.12
+GLIDE_SECS = 0.14
 _OFFSCREEN_SLACK = 48.0
 
 _A1_REF_RE = re.compile(
@@ -42,7 +42,7 @@ def _is_offscreen() -> bool:
 
 def _ease_out_cubic(t: float) -> float:
     r = 1.0 - max(0.0, min(1.0, t))
-    return 1.0 - r * r * r
+    return 1.0 - r * r * r * r
 
 
 class SelectionGlide:

@@ -29,7 +29,7 @@ def test_unified_ribbon_two_strip_bottom_and_header_highlight(qtbot) -> None:
     win.show()
     qtbot.waitExposed(win)
 
-    assert len(RIBBON_TABS) == 10
+    assert len(RIBBON_TABS) == 11
     assert win.ribbon.desktop_home_btn.isVisible() is True
     assert win.ribbon.body_height == DESKTOP_BODY_HEIGHT
 

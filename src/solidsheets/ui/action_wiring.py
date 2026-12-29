@@ -6,7 +6,7 @@ from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import QColorDialog
 
 from solidsheets.core.formatting import VALID_NUMBER_FORMATS
-from solidsheets.ui.dialogs import HelpDialog, ShortcutsDialog, show_about_dialog
+from solidsheets.ui.dialogs import HelpDialog, ShortcutsDialog
 
 
 def register_window_actions(win) -> None:
@@ -46,6 +46,9 @@ def register_window_actions(win) -> None:
     r("view.toggle_dock", "graph_log", win.graph_dock.toggle_drawer, category_key="menu_view")
     r("view.freeze_row", "freeze_row", win.toggle_freeze, category_key="menu_view", checkable=True)
     r("view.freeze_col", "freeze_col", win.toggle_freeze, category_key="menu_view", checkable=True)
+    r("view.freeze_panes", "freeze_panes", win.freeze_panes_at_active, category_key="menu_view")
+    r("view.unfreeze_panes", "unfreeze_panes", win.unfreeze_panes, category_key="menu_view")
+    r("view.show_formulas", "show_formulas", win.toggle_show_formulas, category_key="menu_view", shortcut="Ctrl+`", checkable=True)
     r("view.cycle_theme", "darklight", win.session.cycle_theme, category_key="menu_view", shortcut="Ctrl+Alt+D")
     r("view.zoom_in", "zoom_in", lambda: win.session.zoom(1.1), category_key="menu_view", shortcut="Ctrl+=")
     r("view.zoom_out", "zoom_out", lambda: win.session.zoom(1 / 1.1), category_key="menu_view", shortcut="Ctrl+-")
@@ -64,12 +67,25 @@ def register_window_actions(win) -> None:
     r("data.custom_sort", "custom_sort", win.session.open_custom_sort_dialog, category_key="menu_tools")
     r("data.validation", "data_validation", win.session.open_data_validation_dialog, category_key="menu_tools")
 
+    r("fmt.format_painter", "format_painter", win.toggle_format_painter, category_key="menu_format", checkable=True)
     r("fmt.bold", "fmt_bold", lambda: win.toggle_format_flag("bold"), category_key="menu_format", shortcut=QKeySequence.StandardKey.Bold, checkable=True)
     r("fmt.italic", "fmt_italic", lambda: win.toggle_format_flag("italic"), category_key="menu_format", shortcut=QKeySequence.StandardKey.Italic, checkable=True)
     r("fmt.underline", "fmt_underline", lambda: win.toggle_format_flag("underline"), category_key="menu_format", shortcut=QKeySequence.StandardKey.Underline, checkable=True)
-    r("fmt.align_left", "fmt_align_left", lambda: win.apply_format(align="left"), category_key="menu_format")
-    r("fmt.align_center", "fmt_align_center", lambda: win.apply_format(align="center"), category_key="menu_format")
-    r("fmt.align_right", "fmt_align_right", lambda: win.apply_format(align="right"), category_key="menu_format")
+    r("fmt.strikethrough", "fmt_strikethrough", lambda: win.toggle_format_flag("strikethrough"), category_key="menu_format", checkable=True)
+    r("fmt.align_left", "fmt_align_left", lambda: win.apply_format(align="left"), category_key="menu_format", checkable=True)
+    r("fmt.align_center", "fmt_align_center", lambda: win.apply_format(align="center"), category_key="menu_format", checkable=True)
+    r("fmt.align_right", "fmt_align_right", lambda: win.apply_format(align="right"), category_key="menu_format", checkable=True)
+    r("fmt.valign_top", "fmt_valign_top", lambda: win.apply_format(v_align="top"), category_key="menu_format", checkable=True)
+    r("fmt.valign_center", "fmt_valign_center", lambda: win.apply_format(v_align="center"), category_key="menu_format", checkable=True)
+    r("fmt.valign_bottom", "fmt_valign_bottom", lambda: win.apply_format(v_align="bottom"), category_key="menu_format", checkable=True)
+    r("fmt.inc_decimals", "fmt_inc_decimals", lambda: win.step_decimals(1), category_key="menu_format")
+    r("fmt.dec_decimals", "fmt_dec_decimals", lambda: win.step_decimals(-1), category_key="menu_format")
+    r("fmt.style_normal", "style_normal", lambda: win.apply_cell_style("normal"), category_key="menu_format")
+    r("fmt.style_good", "style_good", lambda: win.apply_cell_style("good"), category_key="menu_format")
+    r("fmt.style_bad", "style_bad", lambda: win.apply_cell_style("bad"), category_key="menu_format")
+    r("fmt.style_neutral", "style_neutral", lambda: win.apply_cell_style("neutral"), category_key="menu_format")
+    r("review.cell_note", "cell_note", win.edit_cell_note, category_key="menu_tools")
+    r("review.protect_sheet", "protect_sheet", win.toggle_protect_sheet, category_key="menu_tools", checkable=True)
     r(
         "fmt.text_color",
         "fmt_text_color",
@@ -83,7 +99,13 @@ def register_window_actions(win) -> None:
         category_key="menu_format",
     )
     for nf in VALID_NUMBER_FORMATS:
-        r(f"fmt.nf_{nf}", f"nf_{nf}", lambda val=nf: win.apply_format(number_format=val), category_key="menu_format")
+        r(
+            f"fmt.nf_{nf}",
+            f"nf_{nf}",
+            lambda val=nf: win.apply_format(number_format=val, custom_num_fmt=None),
+            category_key="menu_format",
+            checkable=(nf in ("currency", "percent")),
+        )
     r("fmt.autofit_col", "autofit_column", lambda: g.autofit_column(g.current_coord()[1]), category_key="menu_format")
     r("fmt.autofit_row", "autofit_row", lambda: g.autofit_row(g.current_coord()[0]), category_key="menu_format")
     r("fmt.clear_format", "clear_formatting", lambda: g.clear_selection(False, True), category_key="menu_format")
@@ -109,4 +131,4 @@ def register_window_actions(win) -> None:
 
     r("help.shortcuts", "shortcut_reference", lambda: ShortcutsDialog(win.t, win).exec(), category_key="menu_help", shortcut="F1")
     r("help.guide", "help", lambda: HelpDialog(win.t, win, lang_tag=win.language_tag).exec(), category_key="menu_help", shortcut="Shift+F1")
-    r("help.about", "about", lambda: show_about_dialog(win.t, win), category_key="menu_help")
+    r("help.about", "about", lambda: win.open_start_screen("about"), category_key="menu_help")

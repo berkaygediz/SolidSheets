@@ -2,7 +2,7 @@
 
 ![SolidSheets Banner](assets/brand/solidsheets_banner.png)
 
-![Version](https://img.shields.io/badge/version-2026.12%20(2.4.0)-0F766E)
+![Version](https://img.shields.io/badge/version-2026.12%20(2.4.1)-0F766E)
 ![License](https://img.shields.io/badge/license-Apache%202.0-16A34A)
 ![Python](https://img.shields.io/badge/python-3.14%20%7C%203.12%2B-3776AB)
 
@@ -10,10 +10,11 @@ SolidSheets is a desktop and mobile spreadsheet editor for XLSX, XLS, ODS, CSV, 
 
 ## Features
 
-- Virtualised sparse spreadsheet grid with smooth selection glide, interactive Fill Handle (linear, date, weekday/month, text-series, and relative formula shifting), border drag-move, marching ants, and live formula point-selection with colored reference outlines.
-- Multi-sheet workbooks (`add`, `rename`, `duplicate`, `reorder`, `delete`) and cross-sheet formulas such as `=SUM(Sheet1!A1:A10)`.
+- Virtualised sparse spreadsheet grid with smooth selection glide, interactive Fill Handle (linear, date, weekday/month, text-series, and relative formula shifting), border drag-move, marching ants, freeze panes at the active cell, and live formula point-selection with colored reference outlines.
+- Multi-sheet workbooks (`add`, `rename`, `duplicate`, `reorder`, `delete`) and cross-sheet formulas such as `=SUM(Sheet1!A1:A10)`, plus Show Formulas toggle (`Ctrl+\``), Cell Notes, and Sheet Protection.
+- Rich formatting ribbon with WYSIWYG font family picker (Theme Fonts & alphabetical preview), Format Painter, Strikethrough, vertical & horizontal alignment, Increase/Decrease Decimals, live-colored Cell Styles (`Normal`, `Good`, `Bad`, `Neutral`), Paste Values, and Markdown table copy.
 - Formula engine supporting 120+ spreadsheet functions (math, statistics, financial `IRR`/`NPV`/`FV`/`PV`/`NPER`, conditional `SUMIFS`/`COUNTIFS`/`AVERAGEIFS`/`IFS`, lookup `XLOOKUP`/`VLOOKUP`/`INDEX`/`MATCH`, dynamic arrays `FILTER`/`SORT`/`UNIQUE`/`SEQUENCE` with `#SPILL!` detection, date/time `DATEDIF`/`NETWORKDAYS`/`ISOWEEKNUM`, text, and logical functions) plus an `fx` popup with live result previews.
-- Built-in PivotTable aggregation engine, conditional formatting (`DataBar`, `ColorScale`, `IconSet`, cell rules), cell sparklines, multi-level custom sorting, and data validation rules.
+- Built-in PivotTable aggregation engine, sheet-scoped conditional formatting (`DataBar`, `ColorScale`, `IconSet`, cell rules) and live-updating cell sparklines, undoable multi-level custom sorting, and data validation rules.
 - Native `QPainter` chart engine supporting 10 chart types (line, scatter, bar, stacked bar, area, pie, doughnut, histogram, linear regression, radar) with PNG/SVG export and live embedded-chart editing over Meshranium Connect.
 - 200-step undo/redo for edits, pastes, autofill, drag-moves, formatting, sorting, and sheet operations.
 - 30 built-in workbook templates with live preview cards in the Start Screen.
@@ -25,7 +26,7 @@ SolidSheets is a desktop and mobile spreadsheet editor for XLSX, XLS, ODS, CSV, 
 
 - Python 3.12+ (tested on 3.14)
 - `PySide6-Essentials>=6.12.1`
-- `unified-libs>=2.4.0`
+- `unified-libs>=2.4.1`
 - [uv](https://docs.astral.sh/uv/)
 
 ## Quick start

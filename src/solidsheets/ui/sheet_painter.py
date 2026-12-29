@@ -94,17 +94,31 @@ def _paint_cell_visual(
         )
         painter.fillRect(rect, blended)
     elif isinstance(visual, IconSetRule) and num is not None:
-        dot_col = QColor(
-            tokens.success
-            if num >= visual.high_threshold
-            else (tokens.warning if num >= visual.low_threshold else tokens.danger)
-        )
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(dot_col)
-        r = 3.5
-        painter.drawEllipse(QPointF(rect.left() + 8.0, rect.center().y()), r, r)
+        cx = rect.left() + 9.0
+        cy = rect.center().y()
+        arrow = QPainterPath()
+        if num >= visual.high_threshold:
+            painter.setBrush(QColor(tokens.success))
+            arrow.moveTo(cx, cy - 4.5)
+            arrow.lineTo(cx + 4.2, cy + 3.5)
+            arrow.lineTo(cx - 4.2, cy + 3.5)
+            arrow.closeSubpath()
+        elif num >= visual.low_threshold:
+            painter.setBrush(QColor(tokens.warning))
+            arrow.moveTo(cx + 4.5, cy)
+            arrow.lineTo(cx - 3.5, cy - 4.0)
+            arrow.lineTo(cx - 3.5, cy + 4.0)
+            arrow.closeSubpath()
+        else:
+            painter.setBrush(QColor(tokens.danger))
+            arrow.moveTo(cx, cy + 4.5)
+            arrow.lineTo(cx + 4.2, cy - 3.5)
+            arrow.lineTo(cx - 4.2, cy - 3.5)
+            arrow.closeSubpath()
+        painter.drawPath(arrow)
         painter.restore()
     elif isinstance(visual, SparklineSpec) and visual.values:
         vals = visual.values
@@ -115,13 +129,30 @@ def _paint_cell_visual(
         h = max(2.0, rect.height() - 2 * pad_y)
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        if visual.kind == "column":
+        if visual.kind == "winloss":
+            mid_y = rect.top() + pad_y + h * 0.5
+            painter.setPen(QPen(QColor(tokens.border), 1.0))
+            painter.drawLine(QPointF(rect.left() + pad_x, mid_y), QPointF(rect.right() - pad_x, mid_y))
+            bw = max(1.5, w / max(1, len(vals)) - 1.2)
+            bar_h = max(2.0, h * 0.44)
+            pos_col = QColor(tokens.success)
+            neg_col = QColor(tokens.danger)
+            for i, v in enumerate(vals):
+                if v == 0:
+                    continue
+                x = rect.left() + pad_x + i * (w / max(1, len(vals)))
+                if v > 0:
+                    painter.fillRect(QRectF(x, mid_y - bar_h, bw, bar_h), pos_col)
+                else:
+                    painter.fillRect(QRectF(x, mid_y + 0.5, bw, bar_h), neg_col)
+        elif visual.kind == "column":
             bw = max(1.5, w / max(1, len(vals)) - 1.0)
             col = QColor(tokens.accent)
+            neg_col = QColor(tokens.danger)
             for i, v in enumerate(vals):
                 bh = max(1.0, ((v - lo) / span) * h)
                 x = rect.left() + pad_x + i * (w / max(1, len(vals)))
-                painter.fillRect(QRectF(x, rect.bottom() - pad_y - bh, bw, bh), col)
+                painter.fillRect(QRectF(x, rect.bottom() - pad_y - bh, bw, bh), neg_col if v < 0 else col)
         else:
             path = QPainterPath()
             step = w / max(1, len(vals) - 1) if len(vals) > 1 else 0.0
@@ -239,6 +270,15 @@ def _paint_quadrant_cells(
                 if fmt.border_right:
                     painter.setPen(_border_pen(fmt.border_right, border_ink))
                     painter.drawLine(cell_box.topRight(), cell_box.bottomRight())
+
+            # Cell note / comment indicator triangle (top-right corner)
+            if sheet.cell_comments and (tr, tc) in sheet.cell_comments:
+                tri = QPainterPath()
+                tri.moveTo(cell_box.right() - 6.0, cell_box.top() + 0.5)
+                tri.lineTo(cell_box.right() - 0.5, cell_box.top() + 0.5)
+                tri.lineTo(cell_box.right() - 0.5, cell_box.top() + 6.0)
+                tri.closeSubpath()
+                painter.fillPath(tri, QColor(tokens.danger))
 
             # Display text (skip active cell when live in-cell editor covers it)
             if state.is_editing and (tr, tc) == state.active_cell:

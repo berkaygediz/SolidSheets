@@ -1,4 +1,4 @@
-%{!?solidsheets_version:%global solidsheets_version 2.4.0}
+%{!?solidsheets_version:%global solidsheets_version 2.4.1}
 %global debug_package %{nil}
 %global _build_id_links none
 %global __brp_strip %{nil}
@@ -36,6 +36,8 @@ install -Dm644 %{_sourcedir}/io.github.berkaygediz.solidsheets.desktop \
   %{buildroot}/usr/share/applications/io.github.berkaygediz.solidsheets.desktop
 install -Dm644 %{_sourcedir}/io.github.berkaygediz.solidsheets.metainfo.xml \
   %{buildroot}/usr/share/metainfo/io.github.berkaygediz.solidsheets.metainfo.xml
+install -Dm644 %{_sourcedir}/io.github.berkaygediz.solidsheets.png \
+  %{buildroot}/usr/share/icons/hicolor/512x512/apps/io.github.berkaygediz.solidsheets.png
 
 %post
 if command -v update-desktop-database >/dev/null 2>&1; then
@@ -52,3 +54,4 @@ fi
 /usr/bin/solidsheets
 /usr/share/applications/io.github.berkaygediz.solidsheets.desktop
 /usr/share/metainfo/io.github.berkaygediz.solidsheets.metainfo.xml
+/usr/share/icons/hicolor/512x512/apps/io.github.berkaygediz.solidsheets.png

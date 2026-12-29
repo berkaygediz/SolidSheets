@@ -31,18 +31,7 @@ def android_version_code(version: str, build: int = 0) -> int:
     major, minor, patch = (int(match.group(index)) for index in (1, 2, 3))
     build_number = build or int(match.group(4) or 0)
     return major * 1_000_000 + minor * 10_000 + patch * 100 + build_number
-NUMPY_ANDROID_WHEEL_URL = (
-    "https://files.pythonhosted.org/packages/e9/38/"
-    "f7abab5f5a48866da203ab54b8426da301446899eb43068c2fb00d7321c6/"
-    "numpy-2.6.0rc1-cp314-cp314-android_24_arm64_v8a.whl"
-)
-EXTRA_SITE_PACKAGES: tuple[str, ...] = (
-    "openpyxl",
-    "et_xmlfile",
-    "xlrd",
-    "pyqtgraph",
-    "colorama",
-)
+EXTRA_SITE_PACKAGES: tuple[str, ...] = ("unified_libs",)
 
 
 def resolve_kit_root(explicit: str = "") -> Path:
@@ -122,8 +111,6 @@ def main(argv: list[str] | None = None) -> int:
         str(repo_root / "assets" / "icons" / "solidsheets.png"),
         "--manifest",
         str(repo_root / "packaging" / "android" / "AndroidManifest.xml"),
-        "--android-wheel",
-        NUMPY_ANDROID_WHEEL_URL,
         "--out",
         str(out_apk),
     ]

@@ -1,4 +1,10 @@
 {
+  "font_theme_fonts": "Theme Fonts",
+  "font_all_fonts": "All Fonts",
+  "font_headings_badge": "(Headings)",
+  "font_body_badge": "(Body)",
+  "fmt_grow_font": "Increase Font Size",
+  "fmt_shrink_font": "Decrease Font Size",
   "about": "Ibyerekeye",
   "about_copy_sysinfo": "Copy System Info",
   "about_description": "Porogaramu yo gutunganya imbonerahamwe kuri mudasobwa na telefoni.",
@@ -479,5 +485,21 @@
   "view_mode_page_break": "Isuzuma ry'Impapuro",
   "sheet_prev": "Urupapuro Rubanza",
   "sheet_next": "Urupapuro Rukurikira",
-  "sheet_list": "Impapuro Zose"
+  "sheet_list": "Impapuro Zose",
+  "freeze_panes": "Freeze Panes",
+  "unfreeze_panes": "Unfreeze Panes",
+  "show_formulas": "Show Formulas",
+  "format_painter": "Format Painter",
+  "fmt_strikethrough": "Strikethrough",
+  "fmt_valign_top": "Align Top",
+  "fmt_valign_center": "Align Middle",
+  "fmt_valign_bottom": "Align Bottom",
+  "fmt_inc_decimals": "Increase Decimal",
+  "fmt_dec_decimals": "Decrease Decimal",
+  "style_normal": "Normal",
+  "style_good": "Good",
+  "style_bad": "Bad",
+  "style_neutral": "Neutral",
+  "cell_note": "Cell Note",
+  "protect_sheet": "Protect Sheet"
 }

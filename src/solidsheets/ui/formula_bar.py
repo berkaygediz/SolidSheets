@@ -84,6 +84,7 @@ class FormulaBar(QWidget):
         super().__init__(parent)
         self.setObjectName("FormulaBarHost")
         self._t = translator
+        self._mobile_mode = False
         self._expanded = False
         self._animations_enabled = True
         self._syncing_overlay = False
@@ -156,11 +157,15 @@ class FormulaBar(QWidget):
 
     def set_mobile_mode(self, enabled: bool) -> None:
         """Scale formula bar controls for touch tapping on mobile viewports."""
+        self._mobile_mode = bool(enabled)
         h = 36 if enabled else 28
         self.name_box.setMinimumHeight(h)
         self.fx_btn.setMinimumHeight(h)
         self.editor.setFixedHeight(h)
         self.expand_btn.setMinimumHeight(h)
+        self.editor.setPlaceholderText(
+            self._t("formula") if self._mobile_mode else self._t("formula_placeholder")
+        )
 
     def set_context_provider(self, provider: Callable[[], tuple]) -> None:
         """Supply `(doc, sheet_index, selected_rect, cur_r, cur_c, lang_tag)` for live fx popup."""
@@ -342,7 +347,9 @@ class FormulaBar(QWidget):
         self.name_box.setToolTip(translator("name_box_tooltip"))
         self.fx_btn.setToolTip(translator("fx_tooltip"))
         self.fx_btn.setAccessibleName(translator("fx_tooltip"))
-        self.editor.setPlaceholderText(translator("formula_placeholder"))
+        self.editor.setPlaceholderText(
+            translator("formula") if self._mobile_mode else translator("formula_placeholder")
+        )
         self.editor.setAccessibleName(translator("formula"))
         self.expand_btn.setToolTip(translator("expand_formula_tooltip"))
         self._fx_popup = None

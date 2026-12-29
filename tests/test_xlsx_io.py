@@ -19,6 +19,7 @@ from solidsheets.io.xlsx_io import read_xlsx, write_xlsx
 def test_xlsx_multisheet_and_formatting_round_trip(tmp_path: Path) -> None:
     doc = Document()
     doc.apply(SetCells(0, [(0, 0, cell_from_raw("Header")), (1, 0, cell_from_raw("42"))]))
+    doc.apply(SetFormat(0, Rect(0, 0, 0, 0), {"bold": True}))
     doc.apply(SetFormat(0, Rect(1, 0, 1, 0), {"italic": True}))
     doc.apply(AddSheet("Data"))
     doc.apply(SetCells(1, [(0, 0, cell_from_raw("Item")), (1, 0, cell_from_raw("99"))]))
@@ -29,6 +30,7 @@ def test_xlsx_multisheet_and_formatting_round_trip(tmp_path: Path) -> None:
     assert [s.name for s in loaded.sheets] == ["Sheet1", "Data"]
     assert loaded.sheets[0].format_at(0, 0).bold is True
     assert loaded.sheets[0].format_at(1, 0).italic is True
+    assert loaded.sheets[1].format_at(0, 0).bold is False
     assert loaded.sheets[1].raw_at(1, 0) == "99"
 
 

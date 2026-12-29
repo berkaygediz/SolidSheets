@@ -251,7 +251,7 @@ def write_xlsx(
                     else:
                         val = raw
                     col_max[c] = max(col_max[c], len(str(val if val is not None else raw)))
-                    ul_style = _cell_format_to_ul_style(cell.fmt, force_bold=(r == 0))
+                    ul_style = _cell_format_to_ul_style(cell.fmt, force_bold=False)
                     st_id = ul_wb.intern_style(ul_style) if ul_style != UlCellStyle() else 0
                     ul_sh.cells[(r, c)] = UlCell(
                         value=val if isinstance(val, (type(None), bool, int, float, str)) else str(val),

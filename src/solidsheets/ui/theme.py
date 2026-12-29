@@ -92,6 +92,14 @@ class ThemeTokens:
         "#D97706",
         "#0891B2",
     )
+    style_normal_bg: str = "#FFFFFF"
+    style_normal_fg: str = "#18181B"
+    style_good_bg: str = "#C6EFCE"
+    style_good_fg: str = "#006100"
+    style_bad_bg: str = "#FFC7CE"
+    style_bad_fg: str = "#9C0006"
+    style_neutral_bg: str = "#FFEB9C"
+    style_neutral_fg: str = "#9C6500"
     row_height: int = 23
     min_col_width: int = 84
     max_col_width: int = 300
@@ -1041,5 +1049,43 @@ def chrome_stylesheet(tokens: ThemeTokens, compact: bool = True) -> str:
         background-color: {tokens.base};
         border: 1px solid {tokens.border};
         border-radius: {r}px;
+    }}
+    QScrollBar:vertical {{
+        background: {tokens.header_bg};
+        width: 12px;
+        margin: 0px;
+        border-left: 1px solid {tokens.border};
+    }}
+    QScrollBar::handle:vertical {{
+        background: {tokens.border_strong};
+        min-height: 28px;
+        border-radius: 4px;
+        margin: 2px;
+    }}
+    QScrollBar::handle:vertical:hover {{
+        background: {tokens.accent};
+    }}
+    QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{
+        height: 0px;
+        background: transparent;
+    }}
+    QScrollBar:horizontal {{
+        background: {tokens.header_bg};
+        height: 12px;
+        margin: 0px;
+        border-top: 1px solid {tokens.border};
+    }}
+    QScrollBar::handle:horizontal {{
+        background: {tokens.border_strong};
+        min-width: 28px;
+        border-radius: 4px;
+        margin: 2px;
+    }}
+    QScrollBar::handle:horizontal:hover {{
+        background: {tokens.accent};
+    }}
+    QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {{
+        width: 0px;
+        background: transparent;
     }}
     """

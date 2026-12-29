@@ -49,6 +49,10 @@ class Sheet:
         self.merged_ranges: list[Rect] = []
         self.frozen_rows: int = 0
         self.frozen_cols: int = 0
+        self.validation_rules: dict[tuple[int, int], object] = {}
+        self.cell_comments: dict[tuple[int, int], str] = {}
+        self.protected: bool = False
+        self.show_formulas: bool = False
 
     def merge_at(self, row: int, col: int) -> Rect | None:
         """Return the merged range containing `(row, col)`, if any."""
@@ -131,6 +135,8 @@ class Sheet:
         raw = self._raw.get(key)
         if not raw:
             return ""
+        if self.show_formulas and raw.startswith("="):
+            return raw
         val = self._values.get(key)
         if val is None:
             return "" if raw.startswith("=") else raw

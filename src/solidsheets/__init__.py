@@ -1,6 +1,6 @@
 """SolidSheets - desktop and mobile spreadsheet editor."""
 
-__version__ = "2.4.0"
+__version__ = "2.4.1"
 __brand_version__ = "2026.12"
 
 

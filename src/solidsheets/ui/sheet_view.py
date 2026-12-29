@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from math import exp
 from time import monotonic
 
 from PySide6.QtCore import (
@@ -199,18 +200,22 @@ class SheetView(QAbstractScrollArea):
         self._autofill_tag.hide()
         self._autofill_tag.clicked.connect(self._show_autofill_options_menu)
 
-        # Timers: overlay animation (60Hz), smooth wheel scroll (60Hz), edge auto-scroll during drag (60Hz)
+        # Timers: high-refresh (120Hz) overlay glide, dt-eased smooth scroll, and drag edge autoscroll
         self._overlay_timer = QTimer(self)
-        self._overlay_timer.setInterval(16)
+        self._overlay_timer.setTimerType(Qt.TimerType.PreciseTimer)
+        self._overlay_timer.setInterval(8)
         self._overlay_timer.timeout.connect(self._tick_overlays)
 
         self._scroll_targets: dict[str, float | None] = {"v": None, "h": None}
+        self._scroll_last_ts: float = 0.0
         self._scroll_timer = QTimer(self)
-        self._scroll_timer.setInterval(16)
+        self._scroll_timer.setTimerType(Qt.TimerType.PreciseTimer)
+        self._scroll_timer.setInterval(8)
         self._scroll_timer.timeout.connect(self._tick_smooth_scroll)
 
         self._edge_scroll_timer = QTimer(self)
-        self._edge_scroll_timer.setInterval(16)
+        self._edge_scroll_timer.setTimerType(Qt.TimerType.PreciseTimer)
+        self._edge_scroll_timer.setInterval(12)
         self._edge_scroll_timer.timeout.connect(self._tick_edge_autoscroll)
 
         # Model signals
@@ -354,7 +359,11 @@ class SheetView(QAbstractScrollArea):
         vbar.setSingleStep(max(16, self._geo.default_row_h))
 
     def _ensure_visible(self, row: int, col: int) -> None:
+        if not self.isVisible():
+            return
         vp = self.viewport().size()
+        if vp.width() <= self._geo.row_hdr_w + 8 or vp.height() <= self._geo.col_hdr_h + 8:
+            return
         if col >= self._geo.frozen_cols:
             cx0 = self._geo.col_x(col)
             cx1 = cx0 + self._geo.col_w(col)
@@ -363,7 +372,11 @@ class SheetView(QAbstractScrollArea):
             if cx0 < vis_l:
                 self.horizontalScrollBar().setValue(max(0, cx0 - self._geo.frozen_width()))
             elif cx1 > vis_r:
-                self.horizontalScrollBar().setValue(max(0, cx1 - (vp.width() - self._geo.row_hdr_w)))
+                target_x = min(
+                    max(0, cx0 - self._geo.frozen_width()),
+                    max(0, cx1 - (vp.width() - self._geo.row_hdr_w)),
+                )
+                self.horizontalScrollBar().setValue(target_x)
         if row >= self._geo.frozen_rows:
             ry0 = self._geo.row_y(row)
             ry1 = ry0 + self._geo.row_h(row)
@@ -372,7 +385,11 @@ class SheetView(QAbstractScrollArea):
             if ry0 < vis_t:
                 self.verticalScrollBar().setValue(max(0, ry0 - self._geo.frozen_height()))
             elif ry1 > vis_b:
-                self.verticalScrollBar().setValue(max(0, ry1 - (vp.height() - self._geo.col_hdr_h)))
+                target_y = min(
+                    max(0, ry0 - self._geo.frozen_height()),
+                    max(0, ry1 - (vp.height() - self._geo.col_hdr_h)),
+                )
+                self.verticalScrollBar().setValue(target_y)
 
     def _set_active_and_range(
         self,
@@ -629,6 +646,24 @@ class SheetView(QAbstractScrollArea):
         ed.deleteLater()
         self.set_formula_preview("")
         if text != self._editor_orig_text:
+            rules = getattr(self.source_model.sheet, "validation_rules", None)
+            rule = rules.get((r, c)) if isinstance(rules, dict) else None
+            if rule is not None:
+                from PySide6.QtWidgets import QMessageBox
+
+                from solidsheets.core.validation import validate_cell_raw
+
+                ok, msg = validate_cell_raw(rule, text)
+                if not ok:
+                    QMessageBox.warning(
+                        self,
+                        getattr(rule, "error_title", "Invalid Value") or "Invalid Value",
+                        msg or "The entered value violates this cell's validation rule.",
+                    )
+                    if getattr(rule, "error_style", "stop") == "stop":
+                        self.setFocus()
+                        self.viewport().update()
+                        return
             self.set_raw_text(r, c, text)
         self.setFocus()
         if move_dir == "down":
@@ -752,11 +787,13 @@ class SheetView(QAbstractScrollArea):
         if sh.unmerge_range(norm):
             self.source_model.document.dirty = True
             self.viewport().update()
+            self.source_model.documentMutated.emit()
             return
         if sh.merge_range(norm):
             self.source_model.document.dirty = True
             self._set_active_and_range(norm.top, norm.left, norm)
             self.viewport().update()
+            self.source_model.documentMutated.emit()
 
     def apply_borders_preset(self, preset: str) -> None:
         """Apply OOXML borders (`all`, `outer`, `bottom`, `top`, `thick_outer`, `none`) to selection."""
@@ -1452,6 +1489,10 @@ class SheetView(QAbstractScrollArea):
 
     # -------------------------------------------------------- smooth wheel scroll
     def _tick_smooth_scroll(self) -> None:
+        now = monotonic()
+        dt_ms = 8.0 if self._scroll_last_ts <= 0.0 else max(1.0, min(48.0, (now - self._scroll_last_ts) * 1000.0))
+        self._scroll_last_ts = now
+        alpha = 1.0 - exp(-dt_ms / 55.0)
         active = False
         for axis, bar in (("v", self.verticalScrollBar()), ("h", self.horizontalScrollBar())):
             target = self._scroll_targets[axis]
@@ -1463,12 +1504,13 @@ class SheetView(QAbstractScrollArea):
                 bar.setValue(int(round(target)))
                 self._scroll_targets[axis] = None
                 continue
-            step = diff * 0.36
+            step = diff * alpha
             if abs(step) < 1.0:
                 step = 1.0 if diff > 0 else -1.0
             bar.setValue(int(round(cur + step)))
             active = True
         if not active:
+            self._scroll_last_ts = 0.0
             self._scroll_timer.stop()
 
     def _animate_scroll(self, axis: str, bar, delta: int, base_px: int) -> None:
@@ -1480,6 +1522,7 @@ class SheetView(QAbstractScrollArea):
         base = float(bar.value()) if (cur_target is None or ((step > 0) != (cur_target > bar.value()))) else cur_target
         self._scroll_targets[axis] = float(max(bar.minimum(), min(bar.maximum(), int(round(base + step)))))
         if not self._scroll_timer.isActive():
+            self._scroll_last_ts = monotonic()
             self._scroll_timer.start()
 
     def wheelEvent(self, event) -> None:  # noqa: N802
@@ -1489,6 +1532,17 @@ class SheetView(QAbstractScrollArea):
                 self.zoomRequested.emit(1.08 if delta > 0 else 1 / 1.08)
                 event.accept()
                 return
+        pixel = event.pixelDelta()
+        if not pixel.isNull():
+            vsb, hsb = self.verticalScrollBar(), self.horizontalScrollBar()
+            if pixel.y():
+                self._scroll_targets["v"] = None
+                vsb.setValue(max(vsb.minimum(), min(vsb.maximum(), vsb.value() - pixel.y())))
+            if pixel.x():
+                self._scroll_targets["h"] = None
+                hsb.setValue(max(hsb.minimum(), min(hsb.maximum(), hsb.value() - pixel.x())))
+            event.accept()
+            return
         dy, dx = event.angleDelta().y(), event.angleDelta().x()
         if (mods & Qt.KeyboardModifier.ShiftModifier) and dy and not dx:
             dx, dy = dy, 0

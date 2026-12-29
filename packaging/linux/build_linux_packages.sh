@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-VERSION="${1:-2.4.0}"
+VERSION="${1:-2.4.1}"
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 BUNDLE="${REPO_ROOT}/dist/SolidSheets"
 LINUX_DIR="${REPO_ROOT}/packaging/linux"
@@ -24,11 +24,13 @@ rm -rf "${TAR_STAGE}"
 DEB_STAGE="${REPO_ROOT}/dist/solidsheets_${VERSION}_amd64"
 rm -rf "${DEB_STAGE}"
 mkdir -p "${DEB_STAGE}/DEBIAN" "${DEB_STAGE}/opt/solidsheets" "${DEB_STAGE}/usr/bin" \
-  "${DEB_STAGE}/usr/share/applications" "${DEB_STAGE}/usr/share/metainfo"
+  "${DEB_STAGE}/usr/share/applications" "${DEB_STAGE}/usr/share/metainfo" \
+  "${DEB_STAGE}/usr/share/icons/hicolor/512x512/apps"
 cp -a "${BUNDLE}/." "${DEB_STAGE}/opt/solidsheets/"
 ln -sf /opt/solidsheets/SolidSheets "${DEB_STAGE}/usr/bin/solidsheets"
 cp "${LINUX_DIR}/io.github.berkaygediz.solidsheets.desktop" "${DEB_STAGE}/usr/share/applications/"
 cp "${LINUX_DIR}/io.github.berkaygediz.solidsheets.metainfo.xml" "${DEB_STAGE}/usr/share/metainfo/"
+cp "${REPO_ROOT}/assets/icons/solidsheets.png" "${DEB_STAGE}/usr/share/icons/hicolor/512x512/apps/io.github.berkaygediz.solidsheets.png"
 cat > "${DEB_STAGE}/DEBIAN/control" <<EOF
 Package: solidsheets
 Version: ${VERSION}
@@ -52,6 +54,7 @@ mkdir -p "${RPM_TOP}"/{BUILD,BUILDROOT,RPMS,SOURCES,SPECS,SRPMS}
 cp -a "${BUNDLE}" "${RPM_TOP}/SOURCES/SolidSheets"
 cp "${LINUX_DIR}/io.github.berkaygediz.solidsheets.desktop" "${RPM_TOP}/SOURCES/"
 cp "${LINUX_DIR}/io.github.berkaygediz.solidsheets.metainfo.xml" "${RPM_TOP}/SOURCES/"
+cp "${REPO_ROOT}/assets/icons/solidsheets.png" "${RPM_TOP}/SOURCES/io.github.berkaygediz.solidsheets.png"
 cp "${LINUX_DIR}/solidsheets.spec" "${RPM_TOP}/SPECS/"
 rpmbuild -bb --define "_topdir ${RPM_TOP}" --define "solidsheets_version ${VERSION}" \
   "${RPM_TOP}/SPECS/solidsheets.spec"
@@ -61,12 +64,14 @@ cp "${RPM_TOP}/RPMS/x86_64/solidsheets-${VERSION}-1.x86_64.rpm" "${REPO_ROOT}/di
 FP_DIR="${REPO_ROOT}/build/flatpak"
 rm -rf "${FP_DIR}"
 mkdir -p "${FP_DIR}/payload/opt/solidsheets" "${FP_DIR}/payload/bin" \
-  "${FP_DIR}/payload/usr/share/applications" "${FP_DIR}/payload/usr/share/metainfo"
+  "${FP_DIR}/payload/usr/share/applications" "${FP_DIR}/payload/usr/share/metainfo" \
+  "${FP_DIR}/payload/usr/share/icons/hicolor/512x512/apps"
 cp -a "${BUNDLE}/." "${FP_DIR}/payload/opt/solidsheets/"
 printf '#!/bin/sh\nexec /app/opt/solidsheets/SolidSheets "$@"\n' > "${FP_DIR}/payload/bin/solidsheets"
 chmod 755 "${FP_DIR}/payload/bin/solidsheets"
 cp "${LINUX_DIR}/io.github.berkaygediz.solidsheets.desktop" "${FP_DIR}/payload/usr/share/applications/"
 cp "${LINUX_DIR}/io.github.berkaygediz.solidsheets.metainfo.xml" "${FP_DIR}/payload/usr/share/metainfo/"
+cp "${REPO_ROOT}/assets/icons/solidsheets.png" "${FP_DIR}/payload/usr/share/icons/hicolor/512x512/apps/io.github.berkaygediz.solidsheets.png"
 cp "${LINUX_DIR}/io.github.berkaygediz.solidsheets.yml" "${FP_DIR}/manifest.yml"
 (
   cd "${FP_DIR}"

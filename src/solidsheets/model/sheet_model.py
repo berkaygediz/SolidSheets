@@ -46,8 +46,12 @@ class SheetModel(QAbstractTableModel):
         self._display_cache: dict[tuple[int, int], str] = {}
         self._font_cache: dict[tuple[bool, bool, bool], QFont] = {}
         self._color_cache: dict[str, QColor] = {}
-        self._cell_visuals: dict[tuple[int, int], object] = {}
+        self._cell_visuals_by_sheet: dict[int, dict[tuple[int, int], object]] = {}
         self._rebuild_token_colors()
+
+    @property
+    def _cell_visuals(self) -> dict[tuple[int, int], object]:
+        return self._cell_visuals_by_sheet.setdefault(self._sheet_index, {})
 
     def _rebuild_token_colors(self) -> None:
         self._err_color = QColor(self._tokens.error_text)
@@ -170,6 +174,7 @@ class SheetModel(QAbstractTableModel):
         self._matches.clear()
         self._current_match = None
         self._display_cache.clear()
+        self._cell_visuals_by_sheet.clear()
         self.endResetModel()
         self.documentMutated.emit()
 
@@ -273,6 +278,24 @@ class SheetModel(QAbstractTableModel):
             vis = self._cell_visuals.get((row, col))
             if vis is None:
                 return None
+            from solidsheets.ui.cell_visuals import SparklineSpec
+
+            if isinstance(vis, SparklineSpec) and vis.source_range is not None:
+                r0, c0, r1, c1 = vis.source_range
+                live_vals: list[float] = []
+                for rr in range(min(r0, r1), max(r0, r1) + 1):
+                    for cc in range(min(c0, c1), max(c0, c1) + 1):
+                        v = sheet.value_at(rr, cc)
+                        if isinstance(v, (int, float)) and not isinstance(v, bool):
+                            live_vals.append(float(v))
+                if live_vals:
+                    vis = SparklineSpec(
+                        values=tuple(live_vals),
+                        kind=vis.kind,
+                        color=vis.color,
+                        negative_color=vis.negative_color,
+                        source_range=vis.source_range,
+                    )
             val = sheet.value_at(row, col)
             num = float(val) if isinstance(val, (int, float)) and not isinstance(val, bool) else None
             return (vis, num)
@@ -290,7 +313,7 @@ class SheetModel(QAbstractTableModel):
             return self._get_color(fmt.bg_color) if fmt.bg_color else None
 
         # Fast path for empty sparse cells so 60fps scrolling never allocates or queries unused roles.
-        if sheet.raw_at(row, col) == "" and sheet.error_at(row, col) is None and sheet.format_at(row, col).is_default:
+        if sheet.raw_at(row, col) == "" and sheet.error_at(row, col) is None and sheet.format_at(row, col).is_default():
             if role == Qt.ItemDataRole.DisplayRole:
                 return ""
             if role == Qt.ItemDataRole.TextAlignmentRole:
