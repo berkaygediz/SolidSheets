@@ -219,13 +219,13 @@ jobs:
       contents: write
     steps:
       - name: Download Windows archive
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         with:
           name: solidsheets-windows-x64
           path: dist
 
       - name: Download Linux packages
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         with:
           name: solidsheets-linux-x86_64
           path: dist
