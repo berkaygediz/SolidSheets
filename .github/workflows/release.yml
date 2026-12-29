@@ -115,7 +115,7 @@ jobs:
           Get-Content "dist/SHA256SUMS-windows.txt"
 
       - name: Upload archive
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: solidsheets-windows-x64
           path: |
@@ -160,7 +160,7 @@ jobs:
           )
 
       - name: Upload Linux packages
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: solidsheets-linux-x86_64
           path: |
@@ -205,7 +205,7 @@ jobs:
           python packaging/android/build_windows_native_apk.py --kit-root "${{ github.workspace }}/_kit/PySide6-Android-Native" --version $version --abi arm64-v8a --out $out
 
       - name: Upload APK
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: solidsheets-android-debug
           path: dist/SolidSheets-*-android-arm64-v8a-debug.apk
