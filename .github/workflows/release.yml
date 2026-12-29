@@ -26,7 +26,7 @@ jobs:
       version: ${{ steps.version.outputs.version }}
     steps:
       - name: Check out
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -87,7 +87,7 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Check out
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Set up Python 3.14
         uses: actions/setup-python@v6
@@ -128,7 +128,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Check out
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Set up Python 3.14
         uses: actions/setup-python@v6
@@ -177,10 +177,10 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Check out SolidSheets
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Check out Android kit
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           repository: berkaygediz/PySide6-Android-Native
           path: _kit/PySide6-Android-Native
