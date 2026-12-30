@@ -106,7 +106,7 @@ APPIMAGE_DIR="${REPO_ROOT}/build/appimage"
 rm -rf "${APPIMAGE_DIR}" "${REPO_ROOT}/AppDir"
 mkdir -p "${APPIMAGE_DIR}"
 sed -E \
-  -e "s/^([[:space:]]*version:[[:space:]]*).*/\1${VERSION}/" \
+  -e "s/^([[:space:]]+version:[[:space:]]*).*/\1${VERSION}/" \
   -e "s/^([[:space:]]*file_name:[[:space:]]*).*/\1SolidSheets-${VERSION}-x86_64.AppImage/" \
   "${LINUX_DIR}/AppImageBuilder.yml" > "${APPIMAGE_DIR}/AppImageBuilder.yml"
 (
