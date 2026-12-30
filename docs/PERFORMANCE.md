@@ -1,6 +1,6 @@
 # Performance
 
-Isolated-process baseline benchmarks for SolidSheets (`2.0.0` baseline, maintained through `2.4.1`) cover formula recalculation, multi-million-cell CSV/XLSX/SSFS I/O, and real OS peak working set memory (`PeakWorkingSetSize`).
+Isolated-process baseline benchmarks for SolidSheets (`2.0.0` baseline, maintained through `2.5.0`) cover formula recalculation, multi-million-cell CSV/XLSX/SSFS I/O, and real OS peak working set memory (`PeakWorkingSetSize`).
 
 ## Measurement Rules
 

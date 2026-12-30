@@ -1,0 +1,22 @@
+version: 1
+script:
+  - mkdir -p AppDir/usr/bin AppDir/usr/share/applications
+    AppDir/usr/share/icons/hicolor/512x512/apps AppDir/usr/share/metainfo
+    AppDir/usr/share/doc/solidsheets
+  - cp -a dist/SolidSheets/. AppDir/usr/bin/
+  - ln -sf SolidSheets AppDir/usr/bin/solidsheets
+  - cp packaging/linux/io.github.berkaygediz.solidsheets.desktop AppDir/usr/share/applications/
+  - cp assets/icons/solidsheets.png AppDir/usr/share/icons/hicolor/512x512/apps/io.github.berkaygediz.solidsheets.png
+  - cp packaging/linux/io.github.berkaygediz.solidsheets.metainfo.xml AppDir/usr/share/metainfo/
+  - cp LICENSE NOTICE THIRD_PARTY_NOTICES.md COPYING COPYING.LESSER
+    LICENSE.PYTHON QT_LGPL_SOURCE_OFFER.md AppDir/usr/share/doc/solidsheets/
+AppDir:
+  app_info:
+    id: io.github.berkaygediz.solidsheets
+    name: SolidSheets
+    icon: io.github.berkaygediz.solidsheets
+    version: 2.5.0
+    exec: usr/bin/SolidSheets
+AppImage:
+  arch: x86_64
+  file_name: SolidSheets-2.5.0-x86_64.AppImage

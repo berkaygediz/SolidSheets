@@ -528,10 +528,10 @@ def test_command_palette_shrinks_height_for_single_match(qtbot) -> None:
     win.resize(960, 640)
     dlg = CommandPaletteDialog(win.registry, win.t, win)
     qtbot.addWidget(dlg)
-    full_h = dlg.height()
+    full_h = dlg.card.height()
     dlg.search.setText("export_pdf")
     assert dlg.list_widget.count() == 1
-    assert dlg.height() < full_h
+    assert dlg.card.height() < full_h
 
 
 def test_solidsheets_wysiwyg_font_picker_touch_defer_and_aliases(qtbot) -> None:

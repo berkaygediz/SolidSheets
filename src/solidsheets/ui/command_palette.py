@@ -1,11 +1,11 @@
-"""Dynamic-height Command Palette overlay matching  compact command list."""
+"""Unified window-bounded spotlight Command Palette matching SolidWriting's UX."""
 
 from __future__ import annotations
 
 from collections.abc import Callable
 
-from PySide6.QtCore import QSize, Qt
-from PySide6.QtGui import QKeySequence
+from PySide6.QtCore import QPoint, QSize, Qt
+from PySide6.QtGui import QColor, QKeySequence, QMouseEvent, QPainter, QPaintEvent, QPalette, QPen
 from PySide6.QtWidgets import (
     QDialog,
     QFrame,
@@ -25,8 +25,26 @@ from solidsheets.ui.touch_scroll import install_touch_scroll
 from solidsheets.ui.window_utils import position_dialog_in_parent
 
 
+class _VectorCloseButton(QPushButton):
+    """Crisp vector close button whose stroke tracks the active theme palette."""
+
+    def paintEvent(self, event: QPaintEvent) -> None:  # noqa: N802
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        ink = self.palette().color(QPalette.ColorRole.ButtonText)
+        pen = QPen(ink, 1.5, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
+        painter.setPen(pen)
+        cx = self.width() / 2.0
+        cy = self.height() / 2.0
+        d = 4.2
+        painter.drawLine(int(cx - d), int(cy - d), int(cx + d), int(cy + d))
+        painter.drawLine(int(cx + d), int(cy - d), int(cx - d), int(cy + d))
+        painter.end()
+
+
 class CommandPaletteDialog(QDialog):
-    """Frameless searchable command overlay whose height adapts cleanly to matched commands."""
+    """Window-bounded spotlight command palette with multi-token filter and dynamic height."""
 
     def __init__(
         self,
@@ -43,31 +61,43 @@ class CommandPaletteDialog(QDialog):
         self._reg = registry
         self._t = translator
         self._parent_ref = parent
+        self._bounded_overlay = parent is not None
+        self.setObjectName("CommandPaletteBackdrop")
         self.setWindowTitle(strip_mnemonic(translator("command_palette")))
-        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, parent is not None)
-        if parent is not None:
-            self._target_w = min(560, max(300, parent.width() - 24))
-            self._max_h = min(440, max(220, int(parent.height() * 0.64)))
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, self._bounded_overlay)
+
+        parent_w = parent.width() if parent is not None and parent.width() > 0 else 960
+        parent_h = parent.height() if parent is not None and parent.height() > 0 else 680
+        self._mobile = parent_w < 600
+        if self._bounded_overlay:
+            self._target_w = (
+                max(260, parent_w - 16)
+                if self._mobile
+                else min(560, max(320, int(parent_w * 0.92)))
+            )
+            self._max_h = max(200, int(parent_h * (0.72 if self._mobile else 0.64)))
         else:
             self._target_w = 560
-            self._max_h = 420
-        self.setFixedWidth(self._target_w)
+            self._max_h = 440
 
         outer = QVBoxLayout(self)
-        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
 
-        card = QFrame(self)
-        card.setObjectName("CommandPaletteCard")
-        layout = QVBoxLayout(card)
+        self.card = QFrame(self)
+        self.card.setObjectName("CommandPaletteCard")
+        self.card.setFixedWidth(self._target_w)
+        layout = QVBoxLayout(self.card)
         layout.setContentsMargins(12, 10, 12, 10)
         layout.setSpacing(8)
 
         hdr_row = QHBoxLayout()
         hdr_row.setContentsMargins(2, 0, 0, 0)
-        header = QLabel(strip_mnemonic(translator("command_palette")), card)
-        header.setStyleSheet("font-weight: 600; font-size: 13px;")
-        self.close_btn = QPushButton("\u00d7", card)
-        self.close_btn.setFixedSize(28, 28)
+        header = QLabel(strip_mnemonic(translator("command_palette")), self.card)
+        header.setObjectName("CommandPaletteTitle")
+        self.close_btn = _VectorCloseButton("", self.card)
+        self.close_btn.setObjectName("CommandPaletteCloseBtn")
+        btn_dim = 40 if self._mobile else 28
+        self.close_btn.setFixedSize(btn_dim, btn_dim)
         self.close_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.close_btn.setToolTip(strip_mnemonic(translator("cancel")))
         self.close_btn.setAccessibleName(strip_mnemonic(translator("cancel")))
@@ -75,42 +105,97 @@ class CommandPaletteDialog(QDialog):
         hdr_row.addWidget(header, 1)
         hdr_row.addWidget(self.close_btn, 0)
 
-        self.search = QLineEdit(card)
+        self.search = QLineEdit(self.card)
+        self.search.setObjectName("CommandPaletteSearch")
         self.search.setPlaceholderText(translator("command_palette_placeholder"))
-        self.search.setMinimumHeight(38)
+        self.search.setMinimumHeight(44 if self._mobile else 38)
         self.search.textChanged.connect(self._populate)
 
-        self.list_widget = QListWidget(card)
+        self.list_widget = QListWidget(self.card)
+        self.list_widget.setObjectName("CommandPaletteList")
         self.list_widget.setFrameShape(QFrame.Shape.NoFrame)
         self.list_widget.setSpacing(2)
+        self.list_widget.setMouseTracking(True)
+        self.list_widget.setCursor(Qt.CursorShape.PointingHandCursor)
         self.list_widget.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.list_widget.setVerticalScrollMode(QListWidget.ScrollMode.ScrollPerPixel)
         self.list_widget.currentItemChanged.connect(lambda *_: self._sync_row_colors())
         self.list_widget.itemActivated.connect(self._run_item)
         self.list_widget.itemClicked.connect(self._run_item)
+        self.list_widget.entered.connect(
+            lambda idx: self.list_widget.setCurrentRow(idx.row()) if idx.isValid() else None
+        )
         install_touch_scroll(self.list_widget, horizontal=False, vertical=True)
 
-        self._empty_label = QLabel(translator("no_results"), card)
+        self._empty_label = QLabel(translator("no_results"), self.card)
+        self._empty_label.setObjectName("CommandPaletteEmpty")
         self._empty_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._empty_label.setVisible(False)
-        self._empty_label.setStyleSheet("font-size: 12px; padding: 10px 4px;")
 
         layout.addLayout(hdr_row)
         layout.addWidget(self.search)
         layout.addWidget(self.list_widget, 1)
         layout.addWidget(self._empty_label)
-        outer.addWidget(card)
+
+        if self._bounded_overlay:
+            top_pad = 12 if self._mobile else max(48, int(parent_h * 0.11))
+            side_pad = 8 if self._mobile else 12
+            outer.setContentsMargins(side_pad, top_pad, side_pad, 12)
+            outer.addWidget(self.card, 0, Qt.AlignmentFlag.AlignHCenter)
+            outer.addStretch(1)
+            self._sync_overlay_bounds()
+        else:
+            outer.setContentsMargins(0, 0, 0, 0)
+            outer.addWidget(self.card)
+            self.setFixedWidth(self._target_w)
 
         self._populate("")
-        position_dialog_in_parent(self, top_spotlight=True)
+        if not self._bounded_overlay:
+            position_dialog_in_parent(self, top_spotlight=True)
+
+    def _sync_overlay_bounds(self) -> None:
+        """Bound the translucent backdrop tightly inside the parent MainWindow."""
+        par = self._parent_ref
+        if par is None:
+            return
+        geo = par.geometry()
+        w = max(280, geo.width())
+        h = max(220, geo.height())
+        self.setFixedSize(w, h)
+        self.move(geo.topLeft())
 
     def showEvent(self, event) -> None:  # noqa: N802
         super().showEvent(event)
-        position_dialog_in_parent(self, top_spotlight=True)
+        if self._bounded_overlay:
+            self._sync_overlay_bounds()
+        else:
+            position_dialog_in_parent(self, top_spotlight=True)
+        self.search.setFocus()
+
+    def paintEvent(self, event: QPaintEvent) -> None:  # noqa: N802
+        if self._bounded_overlay:
+            painter = QPainter(self)
+            scrim = QColor(self.palette().color(QPalette.ColorRole.Shadow))
+            scrim.setAlpha(72)
+            painter.fillRect(self.rect(), scrim)
+            painter.end()
+            return
+        super().paintEvent(event)
+
+    def mousePressEvent(self, event: QMouseEvent) -> None:  # noqa: N802
+        if self._bounded_overlay and event.button() == Qt.MouseButton.LeftButton:
+            pos = QPoint(int(event.position().x()), int(event.position().y()))
+            if not self.card.geometry().contains(pos):
+                self.reject()
+                event.accept()
+                return
+        super().mousePressEvent(event)
 
     def _sync_dynamic_height(self) -> None:
-        """Shrink dialog tightly to visible command rows so 1 match never leaves dead space."""
+        """Shrink the card tightly to visible command rows with zero dead space."""
         count = self.list_widget.count()
-        chrome_h = 92  # header + search input + card padding
+        chrome_h = 104 if self._mobile else 92
+        row_h = 46 if self._mobile else 44
         if count == 0:
             self.list_widget.setVisible(False)
             self._empty_label.setVisible(True)
@@ -118,28 +203,31 @@ class CommandPaletteDialog(QDialog):
         else:
             self._empty_label.setVisible(False)
             self.list_widget.setVisible(True)
-            row_h = 44  # 42px row + 2px spacing
             list_h = min(self._max_h - chrome_h, count * row_h + 8)
             self.list_widget.setFixedHeight(max(row_h + 4, list_h))
             target_h = min(self._max_h, chrome_h + max(row_h + 4, list_h) + 4)
-        self.setFixedHeight(target_h)
+        self.card.setFixedHeight(target_h)
+        if not self._bounded_overlay:
+            self.setFixedHeight(target_h)
 
     def _populate(self, query: str) -> None:
-        q = query.strip().casefold()
+        tokens = [tok for tok in query.strip().casefold().split() if tok]
         self.list_widget.clear()
+        row_h = 44 if self._mobile else 42
         for spec in self._reg.all_specs():
             cat = strip_mnemonic(self._t(spec.category_key))
             lbl = strip_mnemonic(self._t(spec.label_key)).rstrip(".")
             sc = spec.action.shortcut().toString(QKeySequence.SequenceFormat.NativeText)
             searchable = f"{cat} {lbl} {sc} {spec.action_id}".casefold()
-            if q and q not in searchable:
+            if tokens and not all(tok in searchable for tok in tokens):
                 continue
             item = QListWidgetItem()
             item.setData(Qt.ItemDataRole.UserRole, spec)
-            item.setSizeHint(QSize(0, 42))
+            item.setSizeHint(QSize(0, row_h))
             self.list_widget.addItem(item)
 
             row = QWidget(self.list_widget)
+            row.setCursor(Qt.CursorShape.PointingHandCursor)
             row_lay = QHBoxLayout(row)
             row_lay.setContentsMargins(10, 4, 10, 4)
             row_lay.setSpacing(8)
@@ -159,9 +247,12 @@ class CommandPaletteDialog(QDialog):
             if sc:
                 sc_lbl = QLabel(sc, row)
                 sc_lbl.setStyleSheet(
-                    "font-size: 11px; font-family: monospace; opacity: 0.8; background: transparent;"
+                    "font-size: 11px; font-family: monospace; opacity: 0.8; "
+                    "background: transparent;"
                 )
-                row_lay.addWidget(sc_lbl, 0, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                row_lay.addWidget(
+                    sc_lbl, 0, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+                )
                 labels.append(sc_lbl)
             row.setProperty("_labels", labels)
             self.list_widget.setItemWidget(item, row)
@@ -196,7 +287,8 @@ class CommandPaletteDialog(QDialog):
                     )
                 else:
                     lbl.setStyleSheet(
-                        f"color: {c}; font-size: 11px; font-family: monospace; opacity: 0.85; background: transparent;"
+                        f"color: {c}; font-size: 11px; font-family: monospace; opacity: 0.85; "
+                        "background: transparent;"
                     )
 
     def _run_item(self, item: QListWidgetItem) -> None:

@@ -1,0 +1,34 @@
+# Payload staged by packaging/linux/build_linux_packages.sh includes
+# opt/solidsheets with LICENSE, NOTICE, THIRD_PARTY_NOTICES.md, COPYING,
+# COPYING.LESSER, LICENSE.PYTHON, QT_LGPL_SOURCE_OFFER.md, desktop metainfo,
+# and RGBA application icon.
+name: solidsheets
+base: core24
+version: "2.5.0"
+summary: Desktop and mobile spreadsheet editor.
+description: |
+  SolidSheets is a desktop and mobile spreadsheet editor for XLSX, XLS, ODS,
+  CSV, and SSFS workbooks with formulas, charts, pivot tables, and PDF export.
+
+grade: stable
+confinement: strict
+platforms:
+  amd64:
+
+apps:
+  solidsheets:
+    command: bin/solidsheets
+    desktop: usr/share/applications/io.github.berkaygediz.solidsheets.desktop
+    plugs:
+      - desktop
+      - desktop-legacy
+      - x11
+      - wayland
+      - opengl
+      - home
+      - removable-media
+
+parts:
+  solidsheets:
+    plugin: dump
+    source: payload

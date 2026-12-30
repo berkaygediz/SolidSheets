@@ -505,8 +505,53 @@ def chrome_stylesheet(tokens: ThemeTokens, compact: bool = True) -> str:
     }}
     QFrame#CommandPaletteCard {{
         background-color: {tokens.base};
+        border: 1px solid {tokens.border_strong};
+        border-radius: 10px;
+    }}
+    QLabel#CommandPaletteTitle {{
+        color: {tokens.text};
+        font-size: 13px;
+        font-weight: 600;
+        background: transparent;
+    }}
+    QPushButton#CommandPaletteCloseBtn {{
+        background-color: {tokens.button_bg};
+        color: {tokens.text};
         border: 1px solid {tokens.border};
-        border-radius: 8px;
+        border-radius: 6px;
+        padding: 0px;
+    }}
+    QPushButton#CommandPaletteCloseBtn:hover {{
+        background-color: {tokens.button_hover};
+        border-color: {tokens.border_strong};
+    }}
+    QLineEdit#CommandPaletteSearch {{
+        background-color: {tokens.input_bg};
+        color: {tokens.text};
+        border: 1px solid {tokens.border_strong};
+        border-radius: 6px;
+        padding: 6px 10px;
+        font-size: 14px;
+    }}
+    QLineEdit#CommandPaletteSearch:focus {{
+        border: 1.5px solid {tokens.accent};
+    }}
+    QListWidget#CommandPaletteList {{
+        background-color: transparent;
+        outline: none;
+    }}
+    QListWidget#CommandPaletteList::item {{
+        border-radius: 6px;
+    }}
+    QListWidget#CommandPaletteList::item:selected {{
+        background-color: {tokens.selection_bg};
+        color: {tokens.selection_text};
+    }}
+    QLabel#CommandPaletteEmpty {{
+        color: {tokens.subtext};
+        font-size: 12px;
+        padding: 12px 4px;
+        background: transparent;
     }}
     QSlider::groove:horizontal {{ background-color: {tokens.border}; height: 4px; border-radius: 2px; }}
     QSlider::handle:horizontal {{

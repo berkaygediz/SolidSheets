@@ -1,4 +1,4 @@
-%{!?solidsheets_version:%global solidsheets_version 2.4.1}
+%{!?solidsheets_version:%global solidsheets_version 2.5.0}
 %global debug_package %{nil}
 %global _build_id_links none
 %global __brp_strip %{nil}

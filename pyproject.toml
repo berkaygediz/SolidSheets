@@ -1,6 +1,6 @@
 [project]
 name = "solidsheets"
-version = "2.4.1"
+version = "2.5.0"
 description = "Desktop and mobile spreadsheet editor."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -29,7 +29,7 @@ classifiers = [
 ]
 dependencies = [
     "PySide6-Essentials>=6.6",
-    "unified-libs>=2.4.1",
+    "unified-libs>=2.5.0",
 ]
 
 [project.optional-dependencies]
